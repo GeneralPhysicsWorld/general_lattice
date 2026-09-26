@@ -1,0 +1,428 @@
+"""
+Generic graph lattice implementation.
+
+Provides a lightweight :class:`GraphLattice` that builds on the base
+:class:`~lattices.lattice.Lattice` using a user-specified
+adjacency matrix and optional geometric embedding.  This allows leveraging the
+Hilbert-space symmetry machinery on irregular graphs while keeping the public
+API consistent with regular lattices.
+"""
+
+from    __future__ import annotations
+
+from    dataclasses import dataclass
+from    typing import Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+import  numpy as np
+import  scipy.sparse as sp
+from operator import index
+
+try:
+    from .lattice import Lattice, LatticeBC, LatticeDirection, LatticeType, BoundaryFlux
+except ImportError as e:
+    raise RuntimeError("Bad import graph.py") from e
+
+def _normalize_adjacency(adj: Union[np.ndarray, sp.spmatrix, Sequence[Sequence[float]]]):
+    """Copy a finite square adjacency matrix, retaining sparse storage when supplied."""
+    if sp.issparse(adj):
+        arr = adj.astype(np.result_type(adj.dtype, float)).tolil(copy=True)
+    else:
+        raw = np.asarray(adj)
+        arr = raw.astype(np.result_type(raw.dtype, float), copy=True)
+    if arr.ndim != 2 or arr.shape[0] != arr.shape[1]:
+        raise ValueError(f"Adjacency matrix must be square; got shape {arr.shape}.")
+    values = arr if isinstance(arr, np.ndarray) else arr.tocsr().data
+    if not np.all(np.isfinite(values)):
+        raise ValueError("Adjacency matrix must contain only finite values.")
+    return arr
+
+def _normalize_coordinates(coords: Optional[Union[np.ndarray, Sequence[Sequence[float]]]], ns: int) -> np.ndarray:
+    """
+    Normalize coordinate input.  If ``coords`` is None, embed vertices on a
+    one-dimensional chain.  Otherwise ensure shape ``(ns, dim)``.
+    """
+    if coords is None:
+        return np.arange(ns, dtype=float).reshape(ns, 1)
+    arr = np.asarray(coords, dtype=float)
+    if arr.ndim != 2 or arr.shape[0] != ns or not 1 <= arr.shape[1] <= 3 or not np.isfinite(arr).all():
+        raise ValueError(f"Coordinates must be finite with shape ({ns}, dim), 1 <= dim <= 3; got {arr.shape}.")
+    return arr
+
+# -------------------------------------------------------------------
+
+@dataclass
+class GraphMetadata:
+    """
+    Optional metadata associated with a :class:`GraphLattice`.
+    """
+    name: str = "graph"
+    tags: Tuple[str, ...] = ()
+    info: Optional[str] = None
+
+# -------------------------------------------------------------------
+
+class GraphLattice(Lattice):
+    """
+    Lattice backed by a dense or sparse adjacency matrix.
+
+    Parameters
+    ----------
+    adjacency:
+        Square (``Ns \times Ns``) adjacency matrix. Nonzero entries are edges;
+        their magnitudes are weights, not geometric neighbor orders. Order two
+        means graph distance two. Sparse inputs retain sparse storage.
+    coords:
+        Optional vertex embedding of shape ``(Ns, dim)``.  Defaults to a 1D
+        chain ordering.  Used for plotting and distance heuristics.
+    bc:
+        Boundary condition descriptor.  Defaults to open boundaries.
+    flux:
+        Optional boundary flux phases - forwarded to :class:`Lattice`.
+    metadata:
+        Auxiliary metadata (name, tags, free-form info).
+    """
+
+    def __init__(
+        self,
+        adjacency   : Union[np.ndarray, sp.spmatrix, Sequence[Sequence[float]]],
+        coords      : Optional[Union[np.ndarray, Sequence[Sequence[float]]]] = None,
+        bc          : Optional[Union[str, LatticeBC]] = LatticeBC.OBC,
+        flux        : Optional[Union[float, BoundaryFlux, Mapping[Union[str, LatticeDirection], float]]] = None,
+        metadata    : Optional[GraphMetadata] = None,
+        **kwargs,
+    ):
+        self._adjacency     = _normalize_adjacency(adjacency)
+        ns                  = int(self._adjacency.shape[0])
+        self._coord_array   = _normalize_coordinates(coords, ns)
+        dim                 = int(self._coord_array.shape[1])
+        self.metadata       = metadata or GraphMetadata()
+
+        # Set up trivial lattice extents (lx=Ns ensures consistent indexing)
+        super().__init__(
+            dim=dim,
+            lx=ns,
+            ly=1,
+            lz=1,
+            bc=bc,
+            adj_mat=self._adjacency,
+            flux=flux,
+            **kwargs,
+        )
+
+        self._type  = LatticeType.GRAPH
+        self._ns    = ns
+        self._dim   = dim
+        self._lx    = ns
+        self._ly    = 1
+        self._lz    = 1
+        self.init()
+
+    @classmethod
+    def from_edges(cls, n_nodes: int, edges: Iterable[Tuple], **kwargs):
+        """from_edges(n_nodes, edges, **kwargs) -> GraphLattice.
+
+        Build a Hermitian sparse graph from ``(i, j)`` or ``(i, j, weight)``.
+        Weight multiplies adjacency[i,j]; the reverse has its conjugate.
+        Site ids are zero-based and isolated sites are retained.
+        """
+        n_nodes = index(n_nodes)
+        if n_nodes <= 0:
+            raise ValueError("n_nodes must be positive.")
+        adjacency = sp.lil_matrix((n_nodes, n_nodes), dtype=float)
+        for edge in edges:
+            if len(edge) not in (2, 3):
+                raise ValueError("Each edge must be (i, j) or (i, j, weight).")
+            i, j = index(edge[0]), index(edge[1])
+            if i == j or not (0 <= i < n_nodes and 0 <= j < n_nodes):
+                raise ValueError(f"Invalid edge ({i}, {j}) for {n_nodes} nodes.")
+            weight = complex(edge[2]) if len(edge) == 3 else 1.0
+            if not np.isfinite(weight):
+                raise ValueError("Edge weights must be finite.")
+            if np.imag(weight) and not np.iscomplexobj(adjacency):
+                adjacency = adjacency.astype(complex)
+            weight = weight if np.iscomplexobj(adjacency) else np.real(weight)
+            adjacency[i, j], adjacency[j, i] = weight, np.conj(weight)
+        return cls(adjacency, **kwargs)
+
+    def init(self, *args, **kwargs):
+        """Build graph-distance neighbors from every nonzero edge weight."""
+        adjacency = self._adj_mat
+        self._adj_mat = None
+        try:
+            super().init(*args, **kwargs)
+        finally:
+            self._adj_mat = adjacency
+        self._bonds = []
+
+    # ------------------------------------------------------------------
+    # Abstract implementations
+
+    def site_index(self, x: int, y: int = 0, z: int = 0) -> int:
+        """
+        Return linear index for coordinates.  For graph lattices we interpret
+        the first argument as the explicit vertex index.
+        """
+        x = index(x)
+        if y != 0 or z != 0:
+            raise ValueError("GraphLattice only supports 1D indexing: provide vertex id as `x`.")
+        if not (0 <= x < self._ns):
+            raise IndexError(f"Vertex index {x} out of bounds for Ns={self._ns}.")
+        return int(x)
+
+    def get_real_vec(self, x: int, y: int = 0, z: int = 0):
+        idx = self.site_index(int(x), int(y), int(z))
+        return np.asarray(self._coord_array[idx], dtype=float)
+
+    def get_norm(self, x: int, y: int = 0, z: int = 0):
+        return float(np.linalg.norm(self.get_real_vec(x, y, z)))
+
+    def get_nn_direction(self, site, direction):
+        neigh = self.get_nn(int(site))
+        if neigh is None or len(neigh) == 0:
+            return self.bad_lattice_site
+        if isinstance(direction, LatticeDirection):
+            idx = {LatticeDirection.X: 0, LatticeDirection.Y: 1, LatticeDirection.Z: 2}.get(direction, 0)
+        else:
+            idx = int(direction)
+        if idx < 0 or idx >= len(neigh):
+            return self.bad_lattice_site
+        return int(neigh[idx])
+
+    def calculate_coordinates(self):
+        self.coordinates = [tuple(row) for row in self._coord_array]
+
+    def calculate_reciprocal_vectors(self):
+        # Reciprocal vectors are not well-defined on generic graphs.
+        self._k1 = np.zeros(3, dtype=float)
+        self._k2 = np.zeros(3, dtype=float)
+        self._k3 = np.zeros(3, dtype=float)
+
+    def calculate_r_vectors(self):
+        self.rvectors = np.asarray(self._coord_array, dtype=float)
+
+    def calculate_k_vectors(self):
+        # For irregular graphs reciprocal vectors are not well-defined;
+        # provide a zero placeholder to satisfy downstream usage.
+        self.kvectors = np.zeros_like(self._coord_array, dtype=float)
+
+    def calculate_dft_matrix(self):
+        # Generic graphs have no translationally defined Fourier basis.
+        self._dft = None
+        return None
+
+    @property
+    def dft(self):
+        raise NotImplementedError("A generic graph has no canonical Fourier transform.")
+
+    def calculate_norm_sym(self):
+        self.sym_norm = {}
+        self.sym_map = {}
+
+    def calculate_nn_in(self, pbcx: bool, pbcy: bool, pbcz: bool):
+        del pbcx, pbcy, pbcz
+        ns = int(self._adjacency.shape[0])
+        self._nn = []
+        self._nn_forward = []
+        for i in range(ns):
+            indices = self._adjacency.rows[i] if sp.issparse(self._adjacency) else np.nonzero(self._adjacency[i])[0]
+            neigh = [int(j) for j in indices if int(j) != i and self._adjacency[i, j] != 0]
+            neigh = sorted(set(neigh))
+            self._nn.append(neigh)
+            self._nn_forward.append([j for j in neigh if j > i])
+        return self._nn
+
+    def calculate_nnn_in(self, pbcx: bool, pbcy: bool, pbcz: bool):
+        del pbcx, pbcy, pbcz
+        ns = int(self._adjacency.shape[0])
+        if not hasattr(self, "_nn") or len(self._nn) != ns:
+            self.calculate_nn_in(False, False, False)
+
+        self._nnn = []
+        self._nnn_forward = []
+        for i in range(ns):
+            first = set(self._nn[i])
+            second = set()
+            for j in first:
+                second.update(self._nn[j])
+            second.discard(i)
+            second -= first
+            nnn = sorted(second)
+            self._nnn.append(nnn)
+            self._nnn_forward.append([j for j in nnn if j > i])
+        return self._nnn
+
+    # ------------------------------------------------------------------
+
+    @property
+    def adjacency(self) -> Union[np.ndarray, sp.spmatrix]:
+        return self._adjacency
+
+    def neighbors(self, site: int, order=1):
+        if order == "all":
+            return self._nn[site]
+        return super().neighbors(site, order)
+
+    def neighbors_forward(self, site: int, order=1):
+        if order == "all":
+            return self._nn_forward[site]
+        return super().neighbors_forward(site, order)
+
+    def embedding(self) -> np.ndarray:
+        """
+        Return coordinate embedding with shape ``(Ns, dim)``.
+        """
+        return self._coord_array.copy()
+
+    # ------------------------------------------------------------------
+    # Convenience graph coupling API
+
+    def iter_bonds(self, *, order=1):
+        """iter_bonds(*, order=1) -> weighted undirected Bond records.
+
+        Adjacency must be Hermitian. Order two gives unweighted graph-distance
+        bonds. Winding is unspecified. Diagonal adjacency is an onsite weight;
+        its record weight is halved because matrix assembly adds its conjugate.
+        """
+        from .bonds import Bond
+        difference = self._adjacency - self._adjacency.conjugate().T
+        data = difference.tocsr().data if sp.issparse(difference) else difference
+        if not np.allclose(data, 0, atol=1e-12, rtol=0):
+            raise ValueError("Undirected bond export requires Hermitian (real symmetric) graph adjacency.")
+        if order == 2:
+            yield from super().iter_bonds(order=order)
+            return
+        if order != 1:
+            raise ValueError("order must be 1 or 2.")
+        for i in range(self.Ns):
+            onsite = complex(self._adjacency[i, i]).real
+            if onsite:
+                yield Bond(i, i, weight=onsite / 2)
+            for j in self._nn[i]:
+                if j < i:
+                    continue
+                weight = self._adjacency[i, j].item()
+                yield Bond(i, int(j), weight=weight / 2 if j == i else weight)
+
+    def hopping_matrix_with_flux(self, *, include_nnn=False, sparse=False):
+        """hopping_matrix_with_flux(*, include_nnn=False, sparse=False) -> matrix.
+
+        Preserve Hermitian adjacency weights and optional unweighted distance-
+        two bonds. Graph boundary flux requires explicit winding and is rejected.
+        """
+        from .bonds import hopping_matrix
+        result = hopping_matrix(self, sparse=sparse)
+        if include_nnn:
+            result += hopping_matrix(self, order=2, sparse=sparse)
+        return result
+
+    def _refresh_topology(self, *, reinitialize: bool = True) -> None:
+        """
+        Synchronize internal adjacency references and optionally rebuild neighbours.
+        """
+        self._adj_mat = self._adjacency
+        if hasattr(self, "_adj_cache"):
+            self._adj_cache = {}
+        if reinitialize:
+            self.init()
+
+    def edge_list(self, *, include_weights: bool = False, threshold: float = 0.0) -> List[Tuple]:
+        """
+        Return unique undirected edges from adjacency.
+        """
+        ns  = int(self._adjacency.shape[0])
+        thr = float(threshold)
+        if sp.issparse(self._adjacency):
+            upper = sp.triu(self._adjacency, k=1).tocoo()
+            entries = sorted(zip(upper.row, upper.col, upper.data))
+        else:
+            entries = ((i, j, self._adjacency[i, j]) for i in range(ns) for j in range(i + 1, ns))
+        out = []
+        for i, j, weight in entries:
+            w = weight.item() if hasattr(weight, "item") else weight
+            if abs(w) <= thr:
+                continue
+            out.append((int(i), int(j), w) if include_weights else (int(i), int(j)))
+        return out
+
+    def set_edge(
+        self,
+        i               : int,
+        j               : int,
+        weight          : float = 1.0,
+        *,
+        symmetric       : bool = True,
+        add             : bool = False,
+        reinitialize    : bool = True,
+    ) -> None:
+        """
+        Set or add adjacency[i,j]; symmetric=True sets its conjugate reverse.
+        """
+        i, j = index(i), index(j)
+        if i == j:
+            raise ValueError("Self-edges are not supported in GraphLattice.")
+        if not (0 <= i < self._ns and 0 <= j < self._ns):
+            raise IndexError(f"Edge ({i}, {j}) out of range for Ns={self._ns}.")
+
+        w = complex(weight)
+        if not np.isfinite(w):
+            raise ValueError("Edge weights must be finite.")
+        if w.imag and not np.iscomplexobj(self._adjacency):
+            self._adjacency = self._adjacency.astype(complex)
+        w = w if np.iscomplexobj(self._adjacency) else w.real
+        if add:
+            self._adjacency[i, j] += w
+            if symmetric:
+                self._adjacency[j, i] += np.conj(w)
+        else:
+            self._adjacency[i, j] = w
+            if symmetric:
+                self._adjacency[j, i] = np.conj(w)
+        self._refresh_topology(reinitialize=reinitialize)
+
+    def add_edge(self, i: int, j: int, weight: float = 1.0, *, reinitialize: bool = True) -> None:
+        """Set an undirected edge weight."""
+        self.set_edge(i, j, weight=weight, symmetric=True, add=False, reinitialize=reinitialize)
+
+    def add_to_edge(self, i: int, j: int, weight: float, *, reinitialize: bool = True) -> None:
+        """Increment an undirected edge weight by ``weight``."""
+        self.set_edge(i, j, weight=weight, symmetric=True, add=True, reinitialize=reinitialize)
+
+    def remove_edge(self, i: int, j: int, *, reinitialize: bool = True) -> None:
+        """Remove edge by setting weight to zero."""
+        self.set_edge(i, j, weight=0.0, symmetric=True, add=False, reinitialize=reinitialize)
+
+    def clear_edges(self, *, reinitialize: bool = True) -> None:
+        """Remove all couplings."""
+        if sp.issparse(self._adjacency):
+            self._adjacency = sp.lil_matrix(self._adjacency.shape, dtype=self._adjacency.dtype)
+        else:
+            self._adjacency[:, :] = 0.0
+        self._refresh_topology(reinitialize=reinitialize)
+
+    def add_couplings(
+        self,
+        couplings       : Iterable[Tuple[int, int, float]],
+        *,
+        mode            : str = "set",
+        reinitialize    : bool = True,
+    ) -> None:
+        """
+        Bulk add/update couplings from ``(i, j, weight)`` tuples.
+
+        ``mode``:
+        - ``'set'``: overwrite values
+        - ``'add'``: increment values
+        """
+        mode_l = str(mode).lower()
+        if mode_l not in {"set", "add"}:
+            raise ValueError("mode must be one of {'set', 'add'}.")
+
+        for i, j, w in couplings:
+            self.set_edge(
+                i,
+                j,
+                weight=w,
+                symmetric=True,
+                add=(mode_l == "add"),
+                reinitialize=False,
+            )
+        self._refresh_topology(reinitialize=reinitialize)
