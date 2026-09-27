@@ -3,7 +3,7 @@ Matplotlib-based visualisation helpers for lattice objects.
 
 This module provides a comprehensive set of plotting utilities for visualizing
 lattice structures, reciprocal space vectors, Brillouin zones, and other
-geometric properties. It supports 1D, 2D, and 3D lattices.
+geometric properties. It supports 1D, 2D, and 3D general_lattice.
 
 Functions:
     - plot_real_space           : Scatter plot of real-space sites.
@@ -843,7 +843,7 @@ def plot_lattice_structure(
     **scatter_kwargs,
 ) -> Tuple[Figure, Axes]:
     r"""
-    Visualise lattice geometry with connectivity, boundary cues, and sublattices.
+    Visualise lattice geometry with connectivity, boundary cues, and subgeneral_lattice.
 
     This function draws nodes and edges based on nearest-neighbor connectivity.
     It highlights boundaries, annotates PBCs, and can color nodes by bipartite

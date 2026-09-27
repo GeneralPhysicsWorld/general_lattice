@@ -239,7 +239,7 @@ class RegionConfigurator(ABC):
 
 
 class _RectangularConfigurator(RegionConfigurator):
-    """Shared generator for 1-site-per-cell rectangular lattices."""
+    """Shared generator for 1-site-per-cell rectangular general_lattice."""
 
     lattice_type    : LatticeType = LatticeType.SQUARE
     sizes           : Tuple[Tuple[int, int], ...] = ((3, 3), (4, 4), (5, 5), (6, 6))

@@ -2,7 +2,7 @@
 
 Examples
 --------
-from lattices.tools import (
+from general_lattice.tools import (
     LatticeType, LatticeBC, BoundaryFlux,
     LatticeRegionHandler, RegionType,
     Region, get_predefined_region,

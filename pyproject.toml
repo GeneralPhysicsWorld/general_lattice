@@ -19,4 +19,4 @@ export = ["h5py>=3.8"]
 test = ["pytest>=7"]
 
 [tool.setuptools.packages.find]
-include = ["lattices*"]
+include = ["general_lattice*"]

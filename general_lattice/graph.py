@@ -2,10 +2,10 @@
 Generic graph lattice implementation.
 
 Provides a lightweight :class:`GraphLattice` that builds on the base
-:class:`~lattices.lattice.Lattice` using a user-specified
+:class:`~general_lattice.lattice.Lattice` using a user-specified
 adjacency matrix and optional geometric embedding.  This allows leveraging the
 Hilbert-space symmetry machinery on irregular graphs while keeping the public
-API consistent with regular lattices.
+API consistent with regular general_lattice.
 """
 
 from    __future__ import annotations

@@ -43,7 +43,7 @@ class _AxialNeighborRows(Sequence):
 
 class SquareLattice(Lattice):
     '''
-    Square Lattice Class for 1D, 2D, and 3D lattices.
+    Square Lattice Class for 1D, 2D, and 3D general_lattice.
 
     The lattice vectors are defined as:
     - a = [1, 0, 0],

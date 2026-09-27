@@ -15,14 +15,14 @@ Generates publication-quality multi-panel figures for four lattice types
   8. First Brillouin zones with high-symmetry paths
 
 Usage:
-    python -m lattices.examples.demo_lattice_plots           # saves PNGs to demo_plots/
-    python -m lattices.examples.demo_lattice_plots --show    # also opens interactive windows
+    python -m general_lattice.examples.demo_lattice_plots           # saves PNGs to demo_plots/
+    python -m general_lattice.examples.demo_lattice_plots --show    # also opens interactive windows
 """
 
 import argparse
 from pathlib import Path
 import numpy as np
-from lattices import choose_lattice
+from general_lattice import choose_lattice
 
 LATTICE_TYPES = ["square", "honeycomb", "hexagonal", "triangular"]
 

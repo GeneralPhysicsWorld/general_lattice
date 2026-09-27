@@ -2,7 +2,7 @@
 
 `general-lattice` provides geometry and operator inputs for lattice and graph simulations. It supports regular lattices, custom unit cells, weighted graphs, boundary twists, reciprocal space, basis transformations, subsystem selections, and plotting. Geometry can be used directly in a numerical code or passed to NetKet and QuSpin.
 
-The Python import name is `lattices`. Python 3.10 or later, NumPy, and SciPy are required. Plotting, solver adapters, and HDF5 export have optional dependencies.
+The Python import name is `general_lattice`. Python 3.10 or later, NumPy, and SciPy are required. Plotting, solver adapters, and HDF5 export have optional dependencies.
 
 ## Installation
 
@@ -51,7 +51,7 @@ Neighbor order is geometry-specific. For `SquareLattice`, order two is an axial 
 ### Regular lattices
 
 ```python
-from lattices import SquareLattice, HoneycombLattice, choose_lattice
+from general_lattice import SquareLattice, HoneycombLattice, choose_lattice
 
 square = SquareLattice(dim=2, lx=4, ly=3, bc="obc", storage="rules")
 honeycomb = HoneycombLattice(lx=4, ly=3, bc="pbc", storage="rules")
@@ -74,7 +74,7 @@ adjacency = square.adjacency_matrix(sparse=True, save=False)
 `UnitCellLattice` accepts independent primitive vectors as rows and Cartesian basis offsets. Each `CellBondRule` specifies source and target basis indices, an integer cell displacement, a bond color, and a complex weight. Supply one orientation per physical bond; the conjugate reverse is implicit.
 
 ```python
-from lattices import UnitCellLattice, CellBondRule, hopping_matrix
+from general_lattice import UnitCellLattice, CellBondRule, hopping_matrix
 
 rules = {
     1: [CellBondRule(0, 1, (0,), weight=1.0),
@@ -99,7 +99,7 @@ Custom cells support skew primitive vectors and embeddings in up to three Cartes
 
 ```python
 import numpy as np
-from lattices import GraphLattice, hopping_matrix
+from general_lattice import GraphLattice, hopping_matrix
 
 graph = GraphLattice.from_edges(4, [(0, 1, np.exp(0.4j)), (1, 2, 2.0)])
 H_graph = hopping_matrix(graph, sparse=True)
@@ -126,7 +126,7 @@ H_{ij}\mathrel{+}=t\exp\!\left(i\sum_\mu w_\mu\phi_\mu\right),\qquad H_{ji}\math
 $$
 
 ```python
-from lattices import SquareLattice, hopping_matrix
+from general_lattice import SquareLattice, hopping_matrix
 
 ring = SquareLattice(lx=8, flux={"x": 0.3}, storage="rules")
 H = hopping_matrix(ring, strength=-1.0, sparse=True)
@@ -147,7 +147,7 @@ W_{ib}(k)=\delta_{b,s(i)}\frac{e^{ik\cdot R_i}}{\sqrt{N_c}},\qquad H(k)=W(k)^\da
 $$
 
 ```python
-from lattices import SquareLattice, hopping_matrix, bloch_spectrum
+from general_lattice import SquareLattice, hopping_matrix, bloch_spectrum
 
 ring = SquareLattice(lx=8, flux={"x": 0.3})
 H = hopping_matrix(ring, sparse=True)
@@ -168,7 +168,7 @@ $$
 
 ```python
 import numpy as np
-from lattices import SquareLattice, hopping_matrix, rotate_operator, rotate_states
+from general_lattice import SquareLattice, hopping_matrix, rotate_operator, rotate_states
 
 ring = SquareLattice(lx=4)
 H = hopping_matrix(ring)
@@ -188,7 +188,7 @@ For fixed-number fermionic states, `fermion_basis_rotation(U, occupations)` cons
 Adapters preserve site ids and physical bond multiplicity by default. NetKet graphs carry topology and optional bond colors. QuSpin coupling lists provide geometry or particle hopping amplitudes. Operator strings, particle statistics, normalization, and interaction strengths remain explicit solver choices.
 
 ```python
-from lattices import SquareLattice, to_netket_graph, quspin_couplings, quspin_hopping, quspin_basis
+from general_lattice import SquareLattice, to_netket_graph, quspin_couplings, quspin_hopping, quspin_basis
 
 chain = SquareLattice(lx=6, bc="pbc")
 nk_graph = to_netket_graph(chain, colored=True)
@@ -204,7 +204,7 @@ basis = quspin_basis(chain, kind="spin", Nup=3, translations={"x": 0})
 Region tools select disks, half-system cuts, sublattices, graph balls, plaquettes, and Kitaev-Preskill or Levin-Wen partitions. Selections contain site ids and their unions. They do not compute entropy or establish quantum topological order.
 
 ```python
-from lattices import SquareLattice, format_lattice_summary
+from general_lattice import SquareLattice, format_lattice_summary
 
 sample = SquareLattice(lx=21, ly=21, bc="obc", storage="rules")
 disk = sample.regions.region_disk(center=[10, 10], radius=5)
@@ -217,7 +217,7 @@ Kitaev-Preskill sectors partition a disk. Levin-Wen regions partition an annulus
 Text summaries require no plotting dependency. Matplotlib helpers return figures and axes for further customization.
 
 ```python
-from lattices import SquareLattice, plot_bonds
+from general_lattice import SquareLattice, plot_bonds
 
 sample = SquareLattice(lx=6, ly=4, bc="obc")
 fig, ax = sample.plot.structure(show_indices=True)
@@ -227,7 +227,7 @@ ax_bonds = plot_bonds(sample)
 The plotting demo generates structure, region, and reciprocal-space figures.
 
 ```sh
-python -m lattices.examples.demo_lattice_plots --output demo_plots
+python -m general_lattice.examples.demo_lattice_plots --output demo_plots
 ```
 
 `export_bonds(lattice, path)` writes JSON with positions, site ids, directional weights, winding, and boundary phases. Complex weights use `[real, imaginary]`; unspecified winding is `null`. `save_bonds(lattice, directory, filename)` writes HDF5 topology as zero-based edge pairs and records `n_sites` to preserve isolated vertices. Both formats can be read from other languages. Neither defines a solver Hilbert-space basis.
@@ -240,13 +240,13 @@ Sparse matrices are assembled without a dense connection matrix. Bloch projectio
 
 | Segment | Module | Responsibility |
 | --- | --- | --- |
-| Geometry | `lattices` | Lattice classes, graphs, and factory |
-| Connections | `lattices.connectivity`, `lattices.bonds` | Cell rules, directional bonds, hopping, and JSON export |
-| Bases | `lattices.basis` | Operator/state rotations and fermionic lifts |
-| Reciprocal space | `lattices.tools.lattice_kspace` | Momentum grids, Bloch transforms, and spectra |
-| Symmetry | `lattices.tools.lattice_symmetry` | Permutations and translation generators |
-| Regions | `lattices.tools.region_handler` | Spatial and connectivity-based subsystem selections |
-| Visualization | `lattices.visualization` | Text summaries and Matplotlib plots |
-| Solver adapters | `lattices.adapters` | NetKet graphs and QuSpin inputs |
+| Geometry | `general_lattice` | Lattice classes, graphs, and factory |
+| Connections | `general_lattice.connectivity`, `general_lattice.bonds` | Cell rules, directional bonds, hopping, and JSON export |
+| Bases | `general_lattice.basis` | Operator/state rotations and fermionic lifts |
+| Reciprocal space | `general_lattice.tools.lattice_kspace` | Momentum grids, Bloch transforms, and spectra |
+| Symmetry | `general_lattice.tools.lattice_symmetry` | Permutations and translation generators |
+| Regions | `general_lattice.tools.region_handler` | Spatial and connectivity-based subsystem selections |
+| Visualization | `general_lattice.visualization` | Text summaries and Matplotlib plots |
+| Solver adapters | `general_lattice.adapters` | NetKet graphs and QuSpin inputs |
 
 See the [usage guide](docs/guide.md) for detailed conventions and additional examples.

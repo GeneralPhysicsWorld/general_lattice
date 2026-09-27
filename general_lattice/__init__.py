@@ -1,7 +1,7 @@
 """Lattice factory and registry for geometry-aware simulations.
 
 The package provides canonical lattice classes (square, triangular, honeycomb,
-hexagonal, graph) together with registry helpers for custom lattices.
+hexagonal, graph) together with registry helpers for custom general_lattice.
 
 Input/output contracts
 ----------------------

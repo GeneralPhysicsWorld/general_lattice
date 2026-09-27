@@ -5,7 +5,7 @@
 Site ids are zero-based integers. Regular lattice extents count unit cells; `Ns` counts sites, including basis sites inside each cell. `positions` contains physical Cartesian site coordinates. `cells` contains cell positions without the basis offset. `subs` gives each site's basis-site index. Use these arrays instead of assuming that consecutive site ids always belong to the same cell.
 
 ```python
-from lattices import SquareLattice, GraphLattice
+from general_lattice import SquareLattice, GraphLattice
 
 lattice = SquareLattice(lx=6, ly=4, bc="obc")
 neighbors = lattice.neighbors(0, order=1)
@@ -24,7 +24,7 @@ Graph adjacency can be dense or sparse. `from_edges()` keeps isolated nodes and 
 `UnitCellLattice` takes independent primitive vectors as rows, positive cell extents, Cartesian basis offsets, and oriented `CellBondRule` records. A rule gives source and target basis ids, integer cell displacement, color, and complex weight. Only one orientation is supplied: its conjugate reverse is automatic. Duplicate rules represent additional physical bonds and are summed. A zero-displacement same-site rule contributes twice its real weight to an onsite matrix entry.
 
 ```python
-from lattices import UnitCellLattice, CellBondRule, hopping_matrix
+from general_lattice import UnitCellLattice, CellBondRule, hopping_matrix
 
 rules = {
     1: [CellBondRule(0, 1, (0,), weight=1.0),
@@ -57,7 +57,7 @@ Graph adjacency can be real or complex. Hermitian hopping exports require `adjac
 
 ```python
 import numpy as np
-from lattices import GraphLattice
+from general_lattice import GraphLattice
 
 phase_graph = GraphLattice.from_edges(3, [(0, 1, np.exp(0.4j)), (1, 2), (0, 2)])
 H_graph = phase_graph.hopping_matrix_with_flux(sparse=True)
@@ -75,7 +75,7 @@ $$
 
 ```python
 import numpy as np
-from lattices.basis import rotate_operator, rotate_states
+from general_lattice.basis import rotate_operator, rotate_states
 
 eigenvalues, U = np.linalg.eigh(hopping)
 diagonal = rotate_operator(hopping, U)
@@ -97,7 +97,7 @@ W_{ia}(k)=\delta_{a,s(i)}\frac{e^{ik\cdot R_i}}{\sqrt{N_c}},\qquad H(k)=W(k)^\da
 $$
 
 ```python
-from lattices import bloch_spectrum
+from general_lattice import bloch_spectrum
 
 periodic = SquareLattice(lx=8, bc="pbc")
 H = periodic.adjacency_matrix(sparse=True, save=False)
@@ -115,7 +115,7 @@ Bloch blocks contain the complete operator only when momentum sectors decouple. 
 Region methods select site ids. They do not compute entropy or establish topological order.
 
 ```python
-from lattices import LatticeRegionHandler
+from general_lattice import LatticeRegionHandler
 
 sample = SquareLattice(lx=9, ly=9, bc="obc")
 regions = LatticeRegionHandler(sample)
@@ -153,7 +153,7 @@ The earlier disk/annulus/exterior meaning of `A`, `B`, `C` has been replaced. `L
 ## Solver adapters
 
 ```python
-from lattices.adapters import quspin_couplings, to_netket_graph
+from general_lattice.adapters import quspin_couplings, to_netket_graph
 
 couplings = quspin_couplings(sample, strength=0.5)
 # static = [["zz", couplings]]             # Pass to a QuSpin Hamiltonian.
@@ -165,7 +165,7 @@ Adapters preserve the geometry's site ids. Both retain forward-bond multiplicity
 ## Visualization and export
 
 ```python
-from lattices import format_lattice_summary, plot_bonds, save_bonds
+from general_lattice import format_lattice_summary, plot_bonds, save_bonds
 
 print(format_lattice_summary(sample))
 # ax = plot_bonds(sample)                     # Requires the plot extra.
@@ -180,7 +180,7 @@ Text summaries require no Matplotlib. Plot helpers return Matplotlib objects for
 `Bond` records store `source`, `target`, `winding`, `weight`, `order`, and `color`. Each record represents one physical undirected bond with an orientation. Its amplitude contributes to `H[source, target]`; the conjugate contributes to `H[target, source]`. Multiple records can share the same site pair. Regular-lattice records are generated directly from cell displacement rules. A periodic self-bond contributes its amplitude and conjugate to the diagonal. A graph onsite term is represented with half its adjacency weight to obey the same assembly convention.
 
 ```python
-from lattices import hopping_matrix, quspin_hopping, export_bonds
+from general_lattice import hopping_matrix, quspin_hopping, export_bonds
 
 short_ring = SquareLattice(lx=2, flux={"x": 0.3}, storage="rules")
 H = hopping_matrix(short_ring, sparse=True)
@@ -201,7 +201,7 @@ $$
 `translation_generator()` returns this matrix as CSR. `translation_permutation()` returns only the site map, from original to translated site id. These maps keep basis-site labels unchanged. Translation generators are unitary, but an arbitrary disordered operator need not commute with them. Generic graphs have no canonical translation.
 
 ```python
-from lattices import translation_generator, quspin_basis, rotate_operator, rotate_states
+from general_lattice import translation_generator, quspin_basis, rotate_operator, rotate_states
 
 ring = SquareLattice(lx=4, bc="pbc")
 T = translation_generator(ring, "x")
@@ -229,7 +229,7 @@ Tuple lists determine matrix order. `occupations` gives old rows; `new_occupatio
 
 ```python
 from itertools import combinations
-from lattices import fermion_basis_rotation, fermion_generator, symmetry_sector
+from general_lattice import fermion_basis_rotation, fermion_generator, symmetry_sector
 from scipy.sparse.linalg import expm_multiply
 
 ring = SquareLattice(lx=4, flux={"x": 0.5})
@@ -273,7 +273,7 @@ $$
 
 ## Migration and storage limits
 
-Install the repository as a package and import from `lattices`. Parent-project import prefixes and `sys.path` changes are unnecessary. Legacy regular constructors and site order are retained. Honeycomb second-neighbor connectivity and Levin-Wen selection semantics have been corrected as described above. `translation_operators(sparse=True)` now shares the flux convention of `translation_generator()`; active open axes are rejected instead of silently wrapping. Inactive entries remain zero matrices in its three-entry tuple.
+Install the repository as a package and import from `general_lattice`. Parent-project import prefixes and `sys.path` changes are unnecessary. Legacy regular constructors and site order are retained. Honeycomb second-neighbor connectivity and Levin-Wen selection semantics have been corrected as described above. `translation_operators(sparse=True)` now shares the flux convention of `translation_generator()`; active open axes are rejected instead of silently wrapping. Inactive entries remain zero matrices in its three-entry tuple.
 
 Sparse operators and rule connectivity avoid dense geometry matrices. Positions, cell labels, momentum grids, and some symmetry metadata still use site-proportional memory. Explicit DFT matrices, full Fourier transforms, dense symmetry decompositions, and generic many-body orbital rotations can be quadratic in their corresponding basis size. Request them deliberately. NetKet and QuSpin remain optional; their Hilbert spaces and solvers determine many-body scaling.
 

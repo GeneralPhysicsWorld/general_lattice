@@ -2,7 +2,7 @@ import numpy as np
 import scipy.sparse as sp
 import pytest
 
-from lattices import GraphLattice, HexagonalLattice, HoneycombLattice, SquareLattice, TriangularLattice, quspin_couplings, save_bonds, to_netket_graph
+from general_lattice import GraphLattice, HexagonalLattice, HoneycombLattice, SquareLattice, TriangularLattice, quspin_couplings, save_bonds, to_netket_graph
 
 
 def test_square_open_boundaries_and_axial_second_neighbors():
@@ -154,7 +154,7 @@ def test_quspin_many_body_couplings_if_available():
 
 
 def test_basis_rotations_preserve_spectrum_and_state_expectations():
-    from lattices import rotate_operator, rotate_states
+    from general_lattice import rotate_operator, rotate_states
 
     rng = np.random.default_rng(4)
     U, _ = np.linalg.qr(rng.normal(size=(6, 6)) + 1j * rng.normal(size=(6, 6)))
@@ -180,7 +180,7 @@ def test_basis_rotations_preserve_spectrum_and_state_expectations():
 
 
 def test_bloch_spectrum_matches_ring_dispersion_and_sparse_projection():
-    from lattices import bloch_spectrum
+    from general_lattice import bloch_spectrum
 
     ring = SquareLattice(lx=9, bc="pbc")
     H = ring.adjacency_matrix(sparse=True, save=False)
@@ -196,7 +196,7 @@ def test_bloch_spectrum_matches_ring_dispersion_and_sparse_projection():
 
 
 def test_factory_explicit_dimension_and_noncontiguous_active_axes():
-    from lattices import choose_lattice
+    from general_lattice import choose_lattice
 
     assert choose_lattice("square", dim=2, lx=4, ly=1).dim == 2
     lattice = choose_lattice("square", lx=2, ly=1, lz=3, bc="obc")
@@ -207,7 +207,7 @@ def test_factory_explicit_dimension_and_noncontiguous_active_axes():
 
 
 def test_topological_region_sectors_tile_disk_without_overlap():
-    from lattices import LatticeRegionHandler
+    from general_lattice import LatticeRegionHandler
 
     square = SquareLattice(lx=9, ly=9, bc="obc")
     regions = LatticeRegionHandler(square)
@@ -231,7 +231,7 @@ class BlockMatplotlib:
         if fullname == 'matplotlib' or fullname.startswith('matplotlib.'):
             raise ModuleNotFoundError('Matplotlib unavailable', name='matplotlib')
 sys.meta_path.insert(0, BlockMatplotlib())
-from lattices import SquareLattice, format_lattice_summary, rotate_states, bloch_spectrum
+from general_lattice import SquareLattice, format_lattice_summary, rotate_states, bloch_spectrum
 assert format_lattice_summary(SquareLattice(lx=4))
 assert 'matplotlib' not in sys.modules
 """
@@ -240,7 +240,7 @@ assert 'matplotlib' not in sys.modules
 
 @pytest.mark.parametrize("size", [1, 2, 5])
 def test_directional_ring_bonds_retain_multiplicity_and_winding(size):
-    from lattices import BoundaryFlux, LatticeDirection, hopping_matrix
+    from general_lattice import BoundaryFlux, LatticeDirection, hopping_matrix
 
     phase = 0.7
     flux = BoundaryFlux({LatticeDirection.X: phase})
@@ -261,7 +261,7 @@ def test_directional_ring_bonds_retain_multiplicity_and_winding(size):
 
 def test_weighted_graph_bonds_and_portable_export(tmp_path):
     import json
-    from lattices import export_bonds, hopping_matrix
+    from general_lattice import export_bonds, hopping_matrix
 
     adjacency = sp.csr_matrix([[3, 2, 0], [2, 0, -0.5], [0, -0.5, 0]])
     graph = GraphLattice(adjacency)
@@ -291,8 +291,8 @@ def test_weighted_graph_bonds_and_portable_export(tmp_path):
 
 
 def test_flux_inputs_and_cache_invalidation():
-    from lattices import BoundaryFlux, LatticeDirection
-    from lattices.tools import handle_boundary_conditions_detailed
+    from general_lattice import BoundaryFlux, LatticeDirection
+    from general_lattice.tools import handle_boundary_conditions_detailed
 
     ring = SquareLattice(lx=101)
     before = ring.dft.copy()
@@ -313,7 +313,7 @@ def test_quspin_flux_hopping_in_one_particle_sector_if_available():
     pytest.importorskip("quspin")
     from quspin.basis import spinless_fermion_basis_1d
     from quspin.operators import hamiltonian
-    from lattices import quspin_hopping
+    from general_lattice import quspin_hopping
 
     for size in (2, 5):
         ring = SquareLattice(lx=size, flux={"x": 0.6})
@@ -379,7 +379,7 @@ def test_honeycomb_second_neighbors_are_reciprocal_and_geometric(lattice_class):
 
 @pytest.mark.parametrize("lattice_class", [TriangularLattice, HoneycombLattice, HexagonalLattice])
 def test_small_periodic_cells_preserve_rule_colors_and_bloch_spectrum(lattice_class):
-    from lattices import bloch_spectrum, hopping_matrix
+    from general_lattice import bloch_spectrum, hopping_matrix
 
     lattice = lattice_class(lx=1, ly=1, flux={"x": 0.3, "y": 0.6}, storage="rules")
     bonds = list(lattice.iter_bonds())
@@ -398,7 +398,7 @@ def test_small_periodic_cells_preserve_rule_colors_and_bloch_spectrum(lattice_cl
 
 
 def test_factory_uses_planar_geometry_default_for_thin_lattices():
-    from lattices import choose_lattice
+    from general_lattice import choose_lattice
 
     for name in ("triangular", "honeycomb", "hexagonal"):
         assert choose_lattice(name, lx=4).dim == 2
@@ -408,7 +408,7 @@ def test_factory_uses_planar_geometry_default_for_thin_lattices():
 
 @pytest.mark.parametrize("lattice_class", [SquareLattice, TriangularLattice, HoneycombLattice, HexagonalLattice])
 def test_phased_translation_generator_is_unitary_and_commutes_with_flux_hopping(lattice_class):
-    from lattices import translation_generator
+    from general_lattice import translation_generator
 
     sample = lattice_class(lx=3, ly=2, dim=2, flux={"x": 0.4, "y": -0.3}, storage="rules")
     H = sample.hopping_matrix_with_flux(include_nnn=True, sparse=True)
@@ -422,7 +422,7 @@ def test_phased_translation_generator_is_unitary_and_commutes_with_flux_hopping(
 def test_quspin_symmetry_basis_projector_connects_many_body_coordinates_if_available():
     pytest.importorskip("quspin")
     from quspin.operators import hamiltonian
-    from lattices import quspin_basis, rotate_operator, rotate_states
+    from general_lattice import quspin_basis, rotate_operator, rotate_states
 
     lattice = SquareLattice(lx=4, bc="pbc")
     full_basis = quspin_basis(lattice, Nup=2)
@@ -447,7 +447,7 @@ def test_quspin_symmetry_basis_projector_connects_many_body_coordinates_if_avail
 def test_fermion_lifts_preserve_statistics_composition_and_generator_dynamics():
     from itertools import combinations
     from scipy.linalg import expm
-    from lattices import fermion_basis_rotation, fermion_generator, rotate_operator
+    from general_lattice import fermion_basis_rotation, fermion_generator, rotate_operator
 
     rng = np.random.default_rng(12)
     states = list(combinations(range(4), 2))
@@ -475,7 +475,7 @@ def test_fermion_lifts_preserve_statistics_composition_and_generator_dynamics():
 
 def test_phased_fermion_translation_is_sparse_and_handles_exchange_signs():
     from itertools import combinations
-    from lattices import fermion_basis_rotation, fermion_generator, translation_generator
+    from general_lattice import fermion_basis_rotation, fermion_generator, translation_generator
 
     ring = SquareLattice(lx=4, flux={"x": 0.5})
     states = list(combinations(range(4), 2))
@@ -491,7 +491,7 @@ def test_phased_fermion_translation_is_sparse_and_handles_exchange_signs():
     interaction = [sum(i in occupied and (i + 1) % 4 in occupied for i in range(4)) for occupied in states]
     H = H + sp.diags(interaction, dtype=float)
     np.testing.assert_allclose((many_T @ H - H @ many_T).toarray(), 0, atol=1e-12)
-    from lattices import symmetry_sector, rotate_operator
+    from general_lattice import symmetry_sector, rotate_operator
     spectra = []
     sector_dimensions = []
     for q in range(4):
@@ -509,7 +509,7 @@ def test_phased_fermion_translation_is_sparse_and_handles_exchange_signs():
 def test_fermion_generator_matches_quspin_exchange_signs_if_available():
     pytest.importorskip("quspin")
     from quspin.operators import hamiltonian
-    from lattices import fermion_generator, quspin_basis, quspin_hopping
+    from general_lattice import fermion_generator, quspin_basis, quspin_hopping
 
     lattice = SquareLattice(lx=5, flux={"x": 0.4})
     basis = quspin_basis(lattice, kind="fermion", Nf=2)
@@ -544,7 +544,7 @@ def test_exact_winding_queries_and_spanning_cycles():
 
 
 def test_custom_unitcell_complex_hopping_arbitrary_orders_and_flux_spectrum():
-    from lattices import CellBondRule, UnitCellLattice, choose_lattice, hopping_matrix, bloch_spectrum
+    from general_lattice import CellBondRule, UnitCellLattice, choose_lattice, hopping_matrix, bloch_spectrum
 
     inter = 0.7 * np.exp(0.2j)
     rules = {1: [CellBondRule(0, 1, (0,), color=0, weight=1.2),
@@ -570,7 +570,7 @@ def test_custom_unitcell_complex_hopping_arbitrary_orders_and_flux_spectrum():
 
 
 def test_custom_tilted_embedding_reciprocal_duality_and_rule_validation():
-    from lattices import CellBondRule, UnitCellLattice
+    from general_lattice import CellBondRule, UnitCellLattice
 
     chain = UnitCellLattice([[0, 0, 2]], (4,), [CellBondRule(0, 0, (1,))])
     assert chain.dim == 1 and chain.embedding_dimension == 3
@@ -610,7 +610,7 @@ def test_skew_periodic_region_distances_use_euclidean_closest_image():
 
 def test_custom_rule_lattice_solver_graph_colors_if_available():
     pytest.importorskip("netket")
-    from lattices import CellBondRule, UnitCellLattice
+    from general_lattice import CellBondRule, UnitCellLattice
 
     lattice = UnitCellLattice([[1]], (2,), [CellBondRule(0, 1, (0,), color=0),
                                           CellBondRule(1, 0, (1,), color=1)], basis=[[0], [0.5]])
@@ -621,7 +621,7 @@ def test_custom_rule_lattice_solver_graph_colors_if_available():
 
 def test_levin_wen_annulus_topology_and_wrapper_parameters():
     from scipy.sparse.csgraph import connected_components
-    from lattices.tools.regions import LevinWenRegion
+    from general_lattice.tools.regions import LevinWenRegion
 
     sample = SquareLattice(lx=21, ly=21, bc="obc", storage="rules")
     kwargs = dict(origin=[10, 10], inner_radius=3, outer_radius=8, rotation=0.15, cut_angle=0.9)
@@ -646,7 +646,7 @@ def test_levin_wen_annulus_topology_and_wrapper_parameters():
 
 
 def test_legacy_translation_api_matches_flux_generator_and_rejects_open_axes():
-    from lattices import translation_generator
+    from general_lattice import translation_generator
 
     ring = SquareLattice(lx=5, flux={"x": 0.4})
     T, inactive_y, inactive_z = ring.translation_operators(sparse=True)
@@ -664,7 +664,7 @@ def test_legacy_translation_api_matches_flux_generator_and_rejects_open_axes():
 
 def test_complex_graph_weights_survive_sparse_storage_mutation_and_export(tmp_path):
     import json
-    from lattices import export_bonds, hopping_matrix, quspin_hopping
+    from general_lattice import export_bonds, hopping_matrix, quspin_hopping
 
     phase = np.exp(0.4j)
     expected = np.array([[0, phase, 0.3j], [phase.conjugate(), 0, 2], [-0.3j, 2, 0]], dtype=complex)

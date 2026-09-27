@@ -65,7 +65,7 @@ class HoneycombLattice(Lattice):
 
     minimum_dimension = 2
 
-    def __init__(self, lx=3, ly=1, *, lz=1, dim=2, bc='pbc', storage='eager', **kwargs):
+    def __init__(self, lx=3, ly=1, *, lz=1, dim=2, bc='pbc', storage='eager', a=1.0, **kwargs):
         """
         Initialize a honeycomb lattice.
         
@@ -83,6 +83,9 @@ class HoneycombLattice(Lattice):
         if storage not in ("eager", "rules"):
             raise ValueError("storage must be 'eager' or 'rules'.")
         self.storage = storage
+        self.a = float(a)
+        if not np.isfinite(self.a) or self.a <= 0:
+            raise ValueError("a must be finite and positive.")
         super().__init__(dim, lx, ly, lz, bc, **kwargs)
 
         self._type      = LatticeType.HONEYCOMB  # Lattice type
@@ -205,9 +208,10 @@ class HoneycombLattice(Lattice):
         if order not in (1, 2):
             raise ValueError("order must be 1 or 2.")
         if order == 1:
-            rules = list((CellBondRule(0, 1, (0, -1, 0), 0),
-                     CellBondRule(0, 1, (0, 0, 0), 1),
-                     CellBondRule(1, 0, (1, 0, 0), 2)))
+            # Canonical Kitaev colors x=0, y=1, z=2; orient every bond A -> B.
+            rules = [CellBondRule(0, 1, (-1, 0, 0), 0),
+                     CellBondRule(0, 1, (0, -1, 0), 1),
+                     CellBondRule(0, 1, (0, 0, 0), 2)]
         else:
             # The differences of NN cell offsets give six same-sublattice neighbors.
             offsets = ((1, 0, 0), (0, 1, 0), (1, -1, 0))

@@ -2,7 +2,6 @@
 
 from numbers import Integral
 from collections.abc import Mapping
-from operator import index
 
 import numpy as np
 
@@ -113,12 +112,6 @@ class UnitCellLattice(Lattice):
         if include_nnn:
             result += hopping_matrix(self, order=2, sparse=sparse)
         return result
-
-    def site_index(self, x, y=0, z=0, *, sub=0):
-        x, y, z, sub = (index(value) for value in (x, y, z, sub))
-        if not (0 <= x < self.Lx and 0 <= y < self.Ly and 0 <= z < self.Lz and 0 <= sub < len(self._basis)):
-            raise IndexError("Cell coordinate or basis index outside the lattice.")
-        return ((z * self.Ly + y) * self.Lx + x) * len(self._basis) + sub
 
     def get_real_vec(self, x, y=0, z=0):
         return x * self._a1 + y * self._a2 + z * self._a3

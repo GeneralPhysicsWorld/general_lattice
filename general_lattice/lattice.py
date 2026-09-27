@@ -44,7 +44,7 @@ class Lattice(ABC):
     r"""
     Abstract Base Class for defining lattice structures.
 
-    This class serves as the foundation for all lattice implementations in the `lattices` module.
+    This class serves as the foundation for all lattice implementations in the `general_lattice` module.
     It handles geometry, connectivity, boundary conditions, and k-space properties.
 
     Indexing Convention
@@ -841,7 +841,7 @@ class Lattice(ABC):
         """
         Return the sublattice index for a given site.
         By default, returns 0 for all sites (single sublattice).
-        Override in subclasses for multi-sublattice lattices.
+        Override in subclasses for multi-sublattice general_lattice.
         """
         return site % self.multipartity
     
@@ -1644,7 +1644,7 @@ class Lattice(ABC):
             +1 for anticlockwise, -1 for clockwise, 0 if not a valid NNN pair.
         """
         if self.dim < 2:
-            raise ValueError("Chirality sign is only defined for 2D or higher-dimensional lattices.")
+            raise ValueError("Chirality sign is only defined for 2D or higher-dimensional general_lattice.")
         
         # Default normal: +z
         if normal is None:
@@ -1743,13 +1743,18 @@ class Lattice(ABC):
 
     # -----------------------------------------------------------------------------
     
-    def site_index(self, x : int, y : int, z : int):
-        """Convert (x, y, z) coordinates to a unique site index (row-major).
-        
-        Default implementation uses standard lexicographic ordering.
-        Override in subclasses if a different indexing convention is needed.
+    def site_index(self, x, y=0, z=0, *, sub=0):
+        """Return the basis-fastest, then x, y, z site index for a cell.
+
+        Coordinates are cell indices; sub selects a basis site. All indices must
+        be integers inside the geometry. Boundary wrapping belongs to bond rules.
         """
-        return z * (self._lx * self._ly) + y * self._lx + x
+        from operator import index
+        x, y, z, sub = (index(value) for value in (x, y, z, sub))
+        nb = max(1, len(self._basis))
+        if not (0 <= x < self.Lx and 0 <= y < self.Ly and 0 <= z < self.Lz and 0 <= sub < nb):
+            raise IndexError("Cell coordinate or basis index outside the lattice.")
+        return ((z * self.Ly + y) * self.Lx + x) * nb + sub
 
     # -----------------------------------------------------------------------------
     #! SITE HELPERS
@@ -1799,6 +1804,56 @@ class Lattice(ABC):
             best[shorter] = candidate[shorter]
             best_squared[shorter] = squared[shorter]
         return best[:, :dimensions].reshape(vectors.shape)
+
+    @property
+    def injectivity_radius(self):
+        """Half the shortest nonzero periodic translation; infinity for open geometry.
+
+        Enumerate integer translations under a finite dual-basis bound, including
+        skew primitive cells. Generic graphs require an explicit periodic embedding.
+        """
+        from itertools import product
+        active = [axis for axis, periodic in enumerate(self.periodic_flags()[:self.dim]) if periodic]
+        if not active:
+            return float("inf")
+        if self.typek is LatticeType.GRAPH:
+            raise NotImplementedError("A graph needs an explicit periodic embedding.")
+        primitive = (self._a1, self._a2, self._a3)
+        lengths = (self.Lx, self.Ly, self.Lz)
+        periods = np.asarray([lengths[axis] * primitive[axis] for axis in active])
+        shortest = float(np.linalg.norm(periods, axis=1).min())
+        bounds = np.ceil(shortest * np.linalg.norm(np.linalg.pinv(periods), axis=0)).astype(int)
+        for coefficients in product(*(range(-bound, bound + 1) for bound in bounds)):
+            if any(coefficients):
+                shortest = min(shortest, float(np.linalg.norm(np.asarray(coefficients) @ periods)))
+        return shortest / 2
+
+    @property
+    def is_bipartite(self):
+        """Whether the nearest-neighbor graph admits two colors, including self-bonds."""
+        colors = np.full(self.Ns, -1, dtype=np.int8)
+        for seed in range(self.Ns):
+            if colors[seed] >= 0:
+                continue
+            colors[seed] = 0
+            stack = [seed]
+            while stack:
+                site = stack.pop()
+                for neighbor in self.neighbors(site):
+                    if neighbor < 0:
+                        continue
+                    if colors[neighbor] == colors[site]:
+                        return False
+                    if colors[neighbor] < 0:
+                        colors[neighbor] = 1 - colors[site]
+                        stack.append(neighbor)
+        return True
+
+    def distance_matrix(self):
+        """Return pairwise Euclidean minimum-image distances, with O(Ns**2) storage."""
+        positions = self.positions
+        displacement = positions[:, None, :] - positions[None, :, :]
+        return np.linalg.norm(self.minimum_image_displacements(displacement), axis=-1)
 
     def site_diff(self, i: Union[int, tuple], j: Union[int, tuple], *, minimum_image: bool = False, real_space: bool = False) -> Tuple[float, float, float]:
         """
@@ -1887,7 +1942,7 @@ class Lattice(ABC):
             F^\dagger F = I_{Ns},   F F^\dagger = I_{Ns},
         $$
         where Ns = Nc * Nb is the total number of sites, Nc is the number of
-        unit cells, and Nb is the number of sublattices.
+        unit cells, and Nb is the number of subgeneral_lattice.
         
         IMPORTANT:
             When boundary fluxes are present (TWISTED BC), the k-grid used to
@@ -3205,7 +3260,7 @@ class Lattice(ABC):
         Convert a real-space correlation matrix into a momentum-resolved structure factor.
 
         This is a convenience wrapper around the basis-aware Bloch projector in
-        ``lattices.tools.lattice_kspace.kspace_from_realspace``.
+        ``general_lattice.tools.lattice_kspace.kspace_from_realspace``.
         The real-space input ``mat`` is first transformed into the multipartite
         k-space block representation evaluated on ``self.kvectors``
 
