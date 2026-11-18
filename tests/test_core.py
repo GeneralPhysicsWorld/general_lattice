@@ -692,3 +692,12 @@ def test_complex_graph_weights_survive_sparse_storage_mutation_and_export(tmp_pa
         real_graph.add_edge(0, 2, np.nan)
     with pytest.raises(TypeError):
         GraphLattice.from_edges(3, [(0.5, 1)])
+
+
+def test_special_momenta_keep_only_points_on_the_cluster_grid():
+    assert set(HoneycombLattice(lx=3, ly=3).special_momenta()) == {"Gamma", "K", "Kp"}
+    assert set(HoneycombLattice(lx=4, ly=3).special_momenta()) == {"Gamma", "M"}
+    square = SquareLattice(lx=4, ly=3)
+    momenta = square.special_momenta()
+    assert set(momenta) == {"Gamma", "X"}
+    np.testing.assert_allclose(momenta["X"][:2], [np.pi, 0.0], atol=1e-12)

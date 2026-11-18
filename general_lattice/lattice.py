@@ -1144,7 +1144,32 @@ class Lattice(ABC):
         tgt     = np.mod(target_frac[:dim], 1.0)
         hits    = np.all(np.isclose(grid, tgt[None, :], atol=tol, rtol=0.0), axis=1)
         return bool(np.any(hits))
-    
+
+    def special_momenta(self, points: Optional[HighSymmetryPoints] = None, *, tol: float = 1e-12) -> Dict[str, np.ndarray]:
+        r"""
+        Cartesian momenta of the high-symmetry points that lie on the momentum grid of this lattice.
+
+        A point is kept when `contains_special_point` finds it on the grid. Its momentum is
+        $k = f_1 b_1 + f_2 b_2 + f_3 b_3$ from its own fractional coordinates, so a point outside
+        the first zone (for example a reciprocal lattice vector) keeps its value.
+
+        Parameters
+        ----------
+        points : HighSymmetryPoints, optional
+            Candidate points. Default: `high_symmetry_points()`.
+        tol : float
+            Absolute tolerance of the grid match in fractional coordinates.
+
+        Returns
+        -------
+        Dict[str, np.ndarray]
+            Label to Cartesian momentum (3 components), in the order of `points`.
+        """
+        points = self.high_symmetry_points() if points is None else points
+        if points is None:
+            return {}
+        return {point.label: point.to_cartesian(self._k1, self._k2, self._k3) for point in points if self.contains_special_point(point, tol=tol)}
+
     def bz_path(self, path: Optional[Union[List[str], str, StandardBZPath]] = None, *, points_per_seg: int = 40) -> Tuple[np.ndarray, np.ndarray, List[Tuple[int, str]], np.ndarray]:
         """
         Generate k-points along a Brillouin zone path.
