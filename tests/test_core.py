@@ -238,6 +238,19 @@ assert 'matplotlib' not in sys.modules
     subprocess.run([sys.executable, "-c", code], check=True)
 
 
+def test_diagonal_bonds_are_the_square_diagonals():
+    """An open 3x3 square has two diagonals per plaquette; a periodic one has four per site; a chain has none."""
+    square      = SquareLattice(lx=3, ly=3, bc="obc")
+    diagonals   = {tuple(sorted((bond.source, bond.target))) for bond in square.iter_diagonal_bonds()}
+    assert diagonals == {(0, 4), (1, 5), (3, 7), (4, 8), (1, 3), (2, 4), (4, 6), (5, 7)}
+
+    ring        = SquareLattice(lx=3, ly=3, bc="pbc")
+    assert len(list(ring.iter_diagonal_bonds())) == 2 * ring.Ns
+
+    with pytest.raises(ValueError, match="two dimensions"):
+        list(SquareLattice(lx=3, bc="obc").iter_diagonal_bonds())
+
+
 @pytest.mark.parametrize("size", [1, 2, 5])
 def test_directional_ring_bonds_retain_multiplicity_and_winding(size):
     from general_lattice import BoundaryFlux, LatticeDirection, hopping_matrix

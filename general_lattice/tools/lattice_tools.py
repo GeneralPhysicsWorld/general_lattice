@@ -38,7 +38,12 @@ class LatticeBC(Enum):
     MBC         = auto()    # Mixed Boundary Conditions     - periodic in X, open in Y and Z
     SBC         = auto()    # Special Boundary Conditions   - periodic in Y, open in X and Z
     TWISTED     = auto()    # Twisted Boundary Conditions   - twisted boundary conditions with fluxes
-    
+
+    @classmethod
+    def from_periodic(cls, periodic_x: bool, periodic_y: bool) -> "LatticeBC":
+        """Return the boundary condition of two periodic flags, open along z."""
+        return {(False, False): cls.OBC, (True, False): cls.MBC, (False, True): cls.SBC, (True, True): cls.PBC}[(bool(periodic_x), bool(periodic_y))]
+
     def __str__(self):      return str(self.name).lower()
     def __repr__(self):     return self.__str__()
 

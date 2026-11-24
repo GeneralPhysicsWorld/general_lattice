@@ -365,6 +365,36 @@ class SquareLattice(Lattice):
                 winding[axis], shifted[axis] = divmod(shifted[axis], lengths[axis])
                 yield Bond(site, self.site_index(*shifted), tuple(winding), order=order, color=axis)
 
+    def iter_diagonal_bonds(self):
+        """iter_diagonal_bonds() -> directional diagonal Bond records.
+
+        Yield the two square diagonals (1, 1) and (1, -1) in two dimensions.
+        Colors zero and one label the two directions; order is two. Winding
+        counts positive crossings of periodic boundaries. Retain parallel bonds
+        on short periodic axes, as ``iter_bonds`` does for axial bonds.
+        """
+        from .bonds import Bond
+        if self.dim != 2:
+            raise ValueError("diagonal bonds are defined in two dimensions only.")
+        lengths     = (self.Lx, self.Ly)
+        periodic    = self.periodic_flags()
+        
+        # Iterate over all sites and compute diagonal neighbors
+        for site in range(self.Ns):
+            coords = (site % self.Lx, (site // self.Lx) % self.Ly)
+            for color, steps in enumerate(((1, 1), (1, -1))):
+                winding     = [0, 0, 0]
+                target      = []
+                for axis, step in enumerate(steps):
+                    value   = coords[axis] + step
+                    if periodic[axis]:
+                        winding[axis], value = divmod(value, lengths[axis])
+                    elif not 0 <= value < lengths[axis]:
+                        break
+                    target.append(value)
+                else:
+                    yield Bond(site, self.site_index(*target, 0), tuple(winding), order=2, color=color)
+
     def _cell_rules(self, order):
         """Axial representatives for pair-winding and typed topology queries."""
         from .connectivity import CellBondRule
