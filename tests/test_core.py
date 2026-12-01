@@ -126,15 +126,21 @@ def test_hdf5_bond_export(tmp_path):
 
 
 def test_netket_graph_adapter_if_available():
+    """Keep the method and adapter equivalent for bond multiplicity and colors."""
     pytest.importorskip("netket")
     ring = SquareLattice(lx=2, bc="pbc")
     assert to_netket_graph(ring).n_edges == 2
     assert to_netket_graph(ring, preserve_multiplicity=False).n_edges == 1
+    assert ring.to_netket_graph().n_edges == 2
+    assert ring.to_netket_graph(preserve_multiplicity=False).n_edges == 1
 
     honeycomb = HoneycombLattice(lx=2, ly=2, bc="pbc")
     graph = to_netket_graph(honeycomb, colored=True)
+    graph_from_method = honeycomb.to_netket_graph(colored=True)
     assert graph.n_nodes == honeycomb.Ns
+    assert graph_from_method.n_nodes == graph.n_nodes
     assert set(graph.edge_colors) == {0, 1, 2}
+    assert graph_from_method.edges(return_color=True) == graph.edges(return_color=True)
 
 
 def test_quspin_many_body_couplings_if_available():
@@ -714,3 +720,28 @@ def test_special_momenta_keep_only_points_on_the_cluster_grid():
     momenta = square.special_momenta()
     assert set(momenta) == {"Gamma", "X"}
     np.testing.assert_allclose(momenta["X"][:2], [np.pi, 0.0], atol=1e-12)
+
+
+def test_k_grid_uses_active_directions_and_optional_half_shift():
+    square = SquareLattice(lx=4, ly=4)
+    grid = square.k_grid(3)
+    assert grid.shape == (9, 3)
+    np.testing.assert_allclose(grid[0], np.zeros(3))
+    np.testing.assert_allclose(grid[1], square.k2 / 3)
+
+    shifted = square.k_grid((2, 2), shift=True)
+    np.testing.assert_allclose(shifted[0], (square.k1 + square.k2) / 4)
+
+    chain = SquareLattice(lx=6)
+    assert chain.k_grid((3,)).shape == (3, 3)
+    with pytest.raises(ValueError, match="one positive count"):
+        square.k_grid((2, 2, 2))
+
+
+def test_region_plot_helper_is_public():
+    pytest.importorskip("matplotlib")
+    from general_lattice import plot_regions
+
+    lattice = SquareLattice(lx=4, ly=4)
+    fig, axis = plot_regions(lattice, {"A": lattice.regions.region_half("x")})
+    assert fig is not None and axis is not None

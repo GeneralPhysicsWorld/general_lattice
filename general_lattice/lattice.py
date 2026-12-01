@@ -865,32 +865,26 @@ class Lattice(ABC):
         return kvec
 
     def k_grid(self, n_k: Union[int, Tuple[int, int, int]], shift: Optional[Union[bool, Tuple[bool, bool, bool]]] = None) -> np.ndarray:
-        r"""
-        Generate a full k-point grid for the given lattice.
+        r"""Full Cartesian k-point grid of the reciprocal lattice.
 
         Parameters
         ----------
-        lattice : Lattice
-            Lattice object with reciprocal lattice vectors _k1, _k2, _k3.
-            
-        n_k : Iterable[int]
-            Number of points (Lx, Ly, Lz) along each reciprocal direction.
-            
-            We define the k-points as:
-            k = f1 * b1 + f2 * b2 + f3 * b3,
-            where f_i = n_i / N_i, with n_i = 0, 1, ..., N_i - 1.
+        n_k : int or tuple of int
+            Number of points along each reciprocal direction. An integer applies to every lattice direction.
+        shift : bool or tuple of bool, optional
+            Half-mesh shift per direction. ``None`` gives the unshifted grid.
 
         Returns
         -------
-        k_points : np.ndarray, shape (Nk, dim)
-            Cartesian coordinates of k-points in reciprocal space.
+        np.ndarray
+            Cartesian k-points of shape ``(Nk, 3)`` in unshifted FFT order.
         """
         try:
-            from .tools.lattice_kspace import generate_k_grid
+            from .tools.lattice_kspace import generate_kgrid
         except ImportError:
             raise ImportError("k_grid requires the lattice_kspace module. Please ensure it is available.")
-        
-        return generate_k_grid(lattice=self, n_k=n_k, shift=shift)
+
+        return generate_kgrid(lattice=self, n_k=n_k, shift=shift)
     
     def extract_momentum(self, eigvecs: np.ndarray, *, eigvals: np.ndarray = None, tol: float = 1e-10) -> np.ndarray:
         """
@@ -2496,6 +2490,24 @@ class Lattice(ABC):
         return self.periodic_flags()
 
     # Edge / bond queries
+
+    def to_netket_graph(self, *, colored: bool = False, preserve_multiplicity: bool = True):
+        """Export nearest-neighbor bonds as a NetKet graph in lattice site order.
+
+        Parameters
+        ----------
+        colored : bool
+            Attach integer bond colors to the graph edges.
+        preserve_multiplicity : bool
+            Retain parallel bonds in small periodic cells.
+
+        Returns
+        -------
+        netket.graph.Graph
+            Graph with the original site indices. Put boundary phases in the operator.
+        """
+        from .adapters import to_netket_graph
+        return to_netket_graph(self, colored=colored, preserve_multiplicity=preserve_multiplicity)
 
     def edges(self, *, filter_color: Optional[int] = None,
               return_color: bool = False) -> List:

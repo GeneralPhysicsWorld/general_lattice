@@ -109,6 +109,7 @@ __all__ = [
     "choose_lattice",
     # Visualization utilities
     "plot_bonds",
+    "plot_regions",
     "format_lattice_summary",
     "format_vector_table",
     "format_real_space_vectors",
@@ -184,6 +185,7 @@ _LATTICE_EXPORTS = {
     "GraphLattice"                      : (".graph", "GraphLattice"),
 }
 _VIS_EXPORTS = {
+    "plot_regions"                      : (".visualization", "plot_regions"),
     "format_lattice_summary"            : (".visualization", "format_lattice_summary"),
     "format_vector_table"               : (".visualization", "format_vector_table"),
     "format_real_space_vectors"         : (".visualization", "format_real_space_vectors"),

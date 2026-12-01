@@ -31,6 +31,7 @@ __all__ = [
     "plot_brillouin_zone",
     "plot_lattice_structure",
     "plot_high_symmetry_points",
+    "plot_regions",
 ]
 
 def __getattr__(name):

@@ -729,35 +729,57 @@ def resolve_path_input(path: Iterable[tuple[str, Iterable[float]]] | StandardBZP
     return [(label, list(map(float, frac))) for label, frac in path]
 
 def generate_kgrid(lattice: Lattice, n_k: Iterable[int], shift: Optional[Union[bool, Tuple[bool, bool, bool]]] = None) -> np.ndarray:
-    """
+    r"""
     Generate a full k-point grid for the given lattice.
 
     Parameters
     ----------
     lattice : Lattice
         Lattice object with reciprocal lattice vectors _k1, _k2, _k3.
-        
-    n_k : Iterable[int]
-        Number of points (Lx, Ly, Lz) along each reciprocal direction.
-        
-        We define the k-points as:
-        k = f1 * b1 + f2 * b2 + f3 * b3,
-        where f_i = n_i / N_i, with n_i = 0, 1, ..., N_i - 1.
+    n_k : int or Iterable[int]
+        Number of points (Lx, Ly, Lz) along each reciprocal direction. An
+        integer applies to every active lattice direction. Tuples with one
+        entry per active direction are accepted.
+    shift : bool or tuple of bool, optional
+        Half-mesh shift of a direction. ``None`` gives the unshifted grid.
 
     Returns
     -------
-    k_points : np.ndarray, shape (Nk, dim)
+    k_points : np.ndarray, shape (Nk, 3)
         Cartesian coordinates of k-points in reciprocal space.
-    """
-    recip = np.vstack([v for v in [lattice._k1, lattice._k2, lattice._k3] if v is not None]) # shape (dim, 3)
-    nk    = np.array(list(n_k)) if isinstance(n_k, Iterable) else np.array([n_k] * lattice.dim)
 
-    grids = [np.arange(n) / n for n in nk]                  # fractional grids
-    mesh  = np.meshgrid(*grids, indexing="ij")              # meshgrid
-    frac  = np.stack([m.ravel() for m in mesh], axis=-1)    # shape (Nk, dim)
-    
+    Notes
+    -----
+    We define the k-points as k = f1 * b1 + f2 * b2 + f3 * b3, where
+    f_i = (n_i + s_i / 2) / N_i, with n_i = 0, 1, ..., N_i - 1 and the shift
+    flag s_i. Only the active lattice directions enter the grid; the
+    remaining Cartesian components are zero.
+    """
+    dim         = int(lattice.dim)
+    recip       = np.vstack([v for v in (lattice._k1, lattice._k2, lattice._k3)[:dim]])
+    if isinstance(n_k, Iterable) and not isinstance(n_k, (str, bytes)):
+        nk      = np.asarray(list(n_k), dtype=int)
+    else:
+        nk      = np.full(dim, int(n_k), dtype=int)
+    if nk.size != dim or np.any(nk <= 0):
+        raise ValueError(f"n_k must give one positive count per active direction ({dim}), got {n_k!r}.")
+
+    if shift is None:
+        flags   = np.zeros(dim, dtype=bool)
+    elif isinstance(shift, bool):
+        flags   = np.full(dim, shift, dtype=bool)
+    else:
+        flags   = np.asarray(list(shift), dtype=bool)
+        if flags.size not in (dim, 3):
+            raise ValueError(f"shift must be a bool or one flag per direction, got {shift!r}.")
+        flags   = flags[:dim]
+
+    grids       = [(np.arange(n) + (0.5 if flag else 0.0)) / n for n, flag in zip(nk, flags)]
+    mesh        = np.meshgrid(*grids, indexing="ij")              # meshgrid
+    frac        = np.stack([m.ravel() for m in mesh], axis=-1)    # shape (Nk, dim)
+
     # define vectors in a full 3D array for matrix multiplication -> k=f1*b1 + f2*b2 + f3*b3
-    k_pts = frac @ recip                                    # fractional -> cartesian
+    k_pts       = frac @ recip                                    # fractional -> cartesian
     return k_pts
 
 def brillouin_zone_path(lattice: Lattice, path: Iterable[tuple[str, Iterable[float]]] | StandardBZPath | List[str] | HighSymmetryPoints, *, points_per_seg  : int = 40,) -> tuple[np.ndarray, np.ndarray, list[tuple[int, str]], np.ndarray]:
