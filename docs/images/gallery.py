@@ -66,7 +66,6 @@ def bands():
     cells       = {"Honeycomb": lambda flux=None: HoneycombLattice(dim=2, lx=1, ly=1, flux=flux), "Kagome": lambda flux=None: kagome((1, 1), flux=flux)}
     for ax, (name, cell) in zip(axes, cells.items()):
         _, distance, ticks, fractions = cell().bz_path(path, points_per_seg=100)
-        ticks       = [(min(index, len(distance) - 1), label) for index, label in ticks]  # the last label lies one step behind the path
         phases      = 2 * np.pi * np.asarray(fractions)
         energies    = np.array([np.linalg.eigvalsh(hopping_matrix(cell({"x": px, "y": py}), strength=-1.0)) for px, py, _ in phases])
         corner      = energies[ticks[1][0]]

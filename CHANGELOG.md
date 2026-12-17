@@ -2,6 +2,14 @@
 
 The newest version comes first. A version is a git tag, and [INSTALLATION.md](INSTALLATION.md) shows how to install one.
 
+## 0.1.1 - 2026-12-17
+
+### Fixed
+
+- `TriangularLattice`: `K` is now the zone corner (2/3, 1/3). It was (1/3, 1/3), a point inside the zone. `Kp` is now the other corner, (1/3, 2/3). The default band path and `TRIANGULAR_2D` follow. Band plots of the triangular lattice made before this version are wrong on both segments that meet at `K`.
+- `bloch_spectrum` raises `ValueError` for explicit `kpoints` that are not on the momentum grid of a periodic lattice. It returned wrong energies there, so results at such points need a new calculation. [docs/momentum.md](docs/momentum.md) has the exact way for any momentum. The default grid was never affected.
+- `bz_path` ends at its last point, and its last label has a valid index. The arrays are one point longer than before.
+
 ## 0.1.0 - 2026-12-17
 
 The first tagged version.
@@ -23,6 +31,4 @@ The first tagged version.
 
 ### Known issues
 
-- `TriangularLattice`: the point `K` has the fractional coordinates (1/3, 1/3), which is not the corner of the Brillouin zone. The default band path and `TRIANGULAR_2D` use it too. The corner is (2/3, 1/3), which the point `Kp` has. Give the path explicitly until this is corrected.
-- `bloch_spectrum` with explicit `kpoints` gives wrong energies, without a warning, at momenta that are not on the grid of the finite lattice. See [docs/momentum.md](docs/momentum.md) for the exact way.
-- `bz_path` ends one step before its last point, and the index of its last label is one past the end of the arrays. Use `min(index, len(distance) - 1)`.
+All three are fixed in 0.1.1: the wrong `K` of `TriangularLattice`, wrong energies of `bloch_spectrum` at momenta off the grid, and the missing last point of `bz_path`.

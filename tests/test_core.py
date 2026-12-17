@@ -201,6 +201,47 @@ def test_bloch_spectrum_matches_ring_dispersion_and_sparse_projection():
         ring.realspace_from_kspace(blocks, kgrid=points.reshape(-1, 3)[:-1])
 
 
+@pytest.mark.parametrize("lattice_class", (TriangularLattice, HoneycombLattice, HexagonalLattice))
+def test_hexagonal_zone_corners_are_equidistant_from_three_reciprocal_vectors(lattice_class):
+    """Regression: K of the triangular lattice was (1/3, 1/3), inside the zone."""
+    from general_lattice.tools.lattice_kspace import StandardBZPath
+
+    lattice = lattice_class(dim=2, lx=3, ly=3)
+    B       = np.array([lattice._k1, lattice._k2])
+    points  = lattice.high_symmetry_points().points
+    for name in ("K", "Kp"):
+        k       = np.array(points[name].frac_coords[:2]) @ B
+        around  = np.sort([np.linalg.norm(k - (i * B[0] + j * B[1])) for i in range(-2, 3) for j in range(-2, 3)])
+        np.testing.assert_allclose(around[:3], np.linalg.norm(B[0]) / np.sqrt(3))
+    for path in (StandardBZPath.TRIANGULAR_2D, StandardBZPath.HONEYCOMB_2D):
+        np.testing.assert_allclose(dict(path.value)["$K$"], points["K"].frac_coords)
+
+
+def test_band_path_reaches_its_last_label():
+    """Regression: the path stopped one step early, and its last label pointed past the arrays."""
+    points, distance, labels, fractions = SquareLattice(dim=2, lx=4, ly=4).bz_path(["Gamma", "X", "M"], points_per_seg=5)
+    assert len(points) == len(distance) == len(fractions) == 11
+    assert [index for index, _ in labels] == [0, 5, 10]
+    np.testing.assert_allclose(points[[0, 5, 10], :2], np.pi * np.array([[0, 0], [1, 0], [1, 1]]), atol=1e-12)
+    np.testing.assert_allclose(np.diff(distance), np.pi / 5)
+
+
+def test_bloch_spectrum_refuses_momenta_that_do_not_fit_the_lattice():
+    """Regression: off the grid it returned energies of no Bloch Hamiltonian. Open axes are a projection and stay allowed."""
+    from general_lattice import bloch_spectrum, hopping_matrix
+
+    ring = SquareLattice(lx=4)
+    with pytest.raises(ValueError, match="not a momentum"):
+        bloch_spectrum(ring, hopping_matrix(ring), [[0.0, 0.0, 0.0], [np.pi / 4, 0.0, 0.0]])
+    for lattice in (ring, SquareLattice(lx=4, flux={"x": 0.3}), TriangularLattice(dim=2, lx=3, ly=4, flux={"x": 0.3, "y": -0.8}), HoneycombLattice(dim=2, lx=3, ly=3)):
+        H               = hopping_matrix(lattice)
+        energies, grid  = bloch_spectrum(lattice, H)
+        shifted         = grid.reshape(-1, 3) + np.ravel(lattice._k1)           # the same momenta in the next zone
+        np.testing.assert_allclose(bloch_spectrum(lattice, H, shifted)[0], energies.reshape(len(shifted), -1), atol=1e-12)
+    chain = SquareLattice(lx=4, bc="obc")
+    bloch_spectrum(chain, hopping_matrix(chain), [[0.4, 0.0, 0.0]])
+
+
 def test_factory_explicit_dimension_and_noncontiguous_active_axes():
     from general_lattice import choose_lattice
 

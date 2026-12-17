@@ -602,8 +602,8 @@ class HighSymmetryPoints:
         )
         pts.add(HighSymmetryPoint('Gamma',  (0.0, 0.0, 0.0), r'$\Gamma$',   'BZ center'))
         pts.add(HighSymmetryPoint('M',      (0.5, 0.0, 0.0), r'$M$',        'Edge midpoint'))
-        pts.add(HighSymmetryPoint('K',      (1/3, 1/3, 0.0), r'$K$',        'Corner (Dirac point)'))
-        pts.add(HighSymmetryPoint('Kp',     (2/3, 1/3, 0.0), r"$K'$",       'Other Dirac point'))
+        pts.add(HighSymmetryPoint('K',      (2/3, 1/3, 0.0), r'$K$',        'Zone corner'))
+        pts.add(HighSymmetryPoint('Kp',     (1/3, 2/3, 0.0), r"$K'$",       'Inequivalent zone corner'))
         return pts
     
     @classmethod
@@ -661,7 +661,7 @@ class StandardBZPath(Enum):
     TRIANGULAR_2D = [
         (r"$\Gamma$",   [0.0, 0.0, 0.0]),
         (r"$M$",        [0.5, 0.0, 0.0]),
-        (r"$K$",        [1/3, 1/3, 0.0]),
+        (r"$K$",        [2/3, 1/3, 0.0]),
         (r"$\Gamma$",   [0.0, 0.0, 0.0])
     ]
 
@@ -792,17 +792,18 @@ def brillouin_zone_path(lattice: Lattice, path: Iterable[tuple[str, Iterable[flo
     we want to follow the straight line in Cartesian coordinates:
         k(t) = (1-t) * (f1*b1 + f2*b2 + f3*b3) + t * (g1*b1 + g2*b2 + g3*b3)
     for t in [0, 1], t = 0, 1/points_per_seg, 2/points_per_seg, ..., (points_per_seg-1)/points_per_seg.
-    
-    Each segment between two labels is interpolated with `points_per_seg` points.
-    
+
+    Each segment between two labels is interpolated with `points_per_seg` points, and the last label
+    of the path closes it, so a path of n segments has n * points_per_seg + 1 points.
+
     Example:
     >>> path                    = StandardBZPath.SQUARE_2D.value
     >>> # define the interpolated path
     >>> k_path, k_dist, labels  = brillouin_zone_path(lattice, path, points_per_seg=10) # 10 points per segment for demonstration
     >>> print("k-path shape:", k_path.shape)
-    k-path shape: (30, 3)
+    k-path shape: (31, 3)
     >>> print("k-dist shape:", k_dist.shape)
-    k-dist shape: (30,)
+    k-dist shape: (31,)
     >>> print("Labels:", labels)
     Labels: [(0, 'G'), (10, 'X'), (20, 'M'), (30, 'G')]
     >>> print("First 3 k-points:\n", k_path[:3])
@@ -869,6 +870,12 @@ def brillouin_zone_path(lattice: Lattice, path: Iterable[tuple[str, Iterable[flo
             k_path_frac.append(seg_frac[j])
 
         labels.append((len(k_path), path[i + 1][0]))
+
+    # each segment leaves its end to the next one, so the last end is still missing
+    if k_path:
+        k_dist.append(k_dist[-1] + np.linalg.norm(cart_pts[-1] - k_path[-1]))
+    k_path.append(cart_pts[-1])
+    k_path_frac.append(frac_pts[-1])
 
     k_path      = np.array(k_path)
     k_path_frac = np.array(k_path_frac)
@@ -1840,11 +1847,20 @@ def bloch_spectrum(lattice, operator, kpoints=None, *, return_eigenvectors=False
     Diagonalize Hermitian Bloch blocks in the cell gauge. Energies are sorted
     ascending on the last axis. Eigenvector columns use the sublattice basis.
     With a default grid, leading axes are (Lx, Ly, Lz); custom Cartesian points
-    give one leading axis. This is the full band spectrum only when momentum
+    give one leading axis and must lie on the momentum grid of the lattice, else
+    ValueError. This is the full band spectrum only when momentum
     sectors decouple. For open or disordered systems it is a projection.
     """
     result = kspace_from_realspace(lattice, operator, kpoints=kpoints)
     blocks, points = result[:2]
+    if kpoints is not None:
+        # a plane wave fits a periodic axis only when f * L equals the boundary phase over 2 pi, up to an integer
+        periodic    = [axis for axis in range(lattice._dim) if lattice.periodic_flags()[axis]]
+        turns       = (_fractional_from_cartesian(lattice, points) - lattice._flux_frac_shift()) * (lattice._lx, lattice._ly, lattice._lz)
+        off_grid    = np.any(np.abs(turns - np.round(turns))[:, periodic] > 1e-6, axis=1)
+        if np.any(off_grid):
+            raise ValueError(f"{points[off_grid][0]} is not a momentum of this finite lattice. For bands at any momentum, diagonalize one cell "
+                             "with the boundary phases 2*pi*f, where f are the fractional coordinates of the momentum.")
     if not np.allclose(blocks, blocks.conj().swapaxes(-1, -2), rtol=1e-10, atol=1e-12):
         raise ValueError("Bloch blocks must be Hermitian to compute a band spectrum.")
     if return_eigenvectors:
