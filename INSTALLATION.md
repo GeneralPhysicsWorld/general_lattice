@@ -15,13 +15,13 @@ Every command names a tag. The tags are listed at [github.com/GeneralPhysicsWorl
 ## pip
 
 ```bash
-pip install "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.1"
+pip install "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.2"
 ```
 
 With plots:
 
 ```bash
-pip install "general-lattice[plot] @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.1"
+pip install "general-lattice[plot] @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.2"
 ```
 
 | Extra | Installs | For |
@@ -41,7 +41,7 @@ In `pyproject.toml`:
 ```toml
 [project]
 dependencies = [
-    "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.1",
+    "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.2",
 ]
 ```
 
@@ -61,7 +61,7 @@ dependencies:
   - matplotlib
   - pip
   - pip:
-      - "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.1"
+      - "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.2"
 ```
 
 ```bash

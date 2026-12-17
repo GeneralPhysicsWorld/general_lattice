@@ -35,7 +35,7 @@ version         : 1.0
 from __future__ import annotations
 from typing     import TYPE_CHECKING
 
-import importlib
+import importlib.util
 from collections                import OrderedDict
 from typing                     import Any, Optional, Tuple, Type, Union
 import numpy                    as np
@@ -229,6 +229,10 @@ _LAZY_REGION_EXPORTS = {
     "list_predefined_regions": (".tools.regions", "list_predefined_regions"),
 }
 
+# `import *` loads every name of __all__, so without Matplotlib the plotting names stay out of it. By name they still say what to install.
+if importlib.util.find_spec("matplotlib") is None:
+    __all__ = [name for name in __all__ if name not in _VIS_EXPORTS or name.startswith("format_")]
+
 # ---------------------------------------------------------------------------------------------------
 
 def _load_export(module_name: str, attr_name: str | None):
@@ -320,8 +324,8 @@ def plot_lattice_structure(lattice, **kwargs):
     """
     Wrapper for the visualization module's lattice structure plotter.
     """
-    from .visualization import _plot_lattice_structure_visual
-    return _plot_lattice_structure_visual(lattice, **kwargs)
+    from . import visualization
+    return visualization.plot_lattice_structure(lattice, **kwargs)
 
 ####################################################################################################
 #! Tests

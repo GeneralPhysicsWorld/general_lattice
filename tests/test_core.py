@@ -267,20 +267,25 @@ def test_topological_region_sectors_tile_disk_without_overlap():
         assert set(sectors["AB"]) == A | B
 
 
-def test_text_formatting_does_not_require_matplotlib():
+def test_package_works_without_matplotlib():
+    """Text output, and `import *`, which loaded the plots and failed. A plot asked for by name says what to install."""
     import subprocess
     import sys
 
     code = """
 import sys
-class BlockMatplotlib:
-    def find_spec(self, fullname, path=None, target=None):
-        if fullname == 'matplotlib' or fullname.startswith('matplotlib.'):
-            raise ModuleNotFoundError('Matplotlib unavailable', name='matplotlib')
-sys.meta_path.insert(0, BlockMatplotlib())
-from general_lattice import SquareLattice, format_lattice_summary, rotate_states, bloch_spectrum
+from importlib.machinery import PathFinder
+find = PathFinder.find_spec
+PathFinder.find_spec = lambda name, path=None, target=None: None if name.split('.')[0] == 'matplotlib' else find(name, path, target)
+from general_lattice import *
 assert format_lattice_summary(SquareLattice(lx=4))
 assert 'matplotlib' not in sys.modules
+try:
+    from general_lattice import plot_regions
+except ImportError as error:
+    assert 'general-lattice[plot]' in str(error)
+else:
+    raise AssertionError('matplotlib was not hidden')
 """
     subprocess.run([sys.executable, "-c", code], check=True)
 
@@ -779,10 +784,12 @@ def test_k_grid_uses_active_directions_and_optional_half_shift():
         square.k_grid((2, 2, 2))
 
 
-def test_region_plot_helper_is_public():
+def test_region_and_structure_plot_helpers_are_public():
     pytest.importorskip("matplotlib")
-    from general_lattice import plot_regions
+    from general_lattice import plot_lattice_structure, plot_regions
 
     lattice = SquareLattice(lx=4, ly=4)
     fig, axis = plot_regions(lattice, {"A": lattice.regions.region_half("x")})
+    assert fig is not None and axis is not None
+    fig, axis = plot_lattice_structure(lattice)
     assert fig is not None and axis is not None

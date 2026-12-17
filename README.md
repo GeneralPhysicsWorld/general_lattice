@@ -25,7 +25,7 @@ General Lattice gives the sites, the bonds and the hopping matrix of a lattice o
 ## Install
 
 ```bash
-pip install "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.1"
+pip install "general-lattice @ git+https://github.com/GeneralPhysicsWorld/general_lattice.git@v0.1.2"
 ```
 
 [INSTALLATION.md](INSTALLATION.md) has the extras, conda, project dependencies and the move away from a submodule.

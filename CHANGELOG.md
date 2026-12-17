@@ -2,6 +2,13 @@
 
 The newest version comes first. A version is a git tag, and [INSTALLATION.md](INSTALLATION.md) shows how to install one.
 
+## 0.1.2 - 2026-12-17
+
+### Fixed
+
+- `from general_lattice import *` works without Matplotlib. The plotting names are then left out. Imported by name, they still say which extra to install.
+- `plot_lattice_structure` and `run_lattice_tests`, which calls it, failed on every call.
+
 ## 0.1.1 - 2026-12-17
 
 ### Fixed
