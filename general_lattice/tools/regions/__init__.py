@@ -1,4 +1,11 @@
-"""Public exports for region containers and predefined-region registry."""
+"""Regions of a lattice.
+
+region      containers for the site sets A, B, C and their unions
+predefined  registry of fixed regions for common lattice sizes
+torus       TorusGraph: components, winding cycles and the kind of a region on a torus
+cuts        cylinder cuts and custom cuts of a torus
+partitions  Kitaev-Preskill and Levin-Wen partitions with a checked topology
+"""
 
 from __future__ import annotations
 
@@ -13,6 +20,15 @@ from .region import (
     PlaquetteRegion,
     CustomRegion,
     RegionFraction,
+)
+from .torus import TorusGraph, WindingCycles, intersection_number
+from .cuts import TorusCut, custom_cut, cylinder_cut
+from .partitions import (
+    candidate_centers,
+    kitaev_preskill_candidates,
+    kitaev_preskill_partition,
+    levin_wen_candidates,
+    levin_wen_partition,
 )
 
 
@@ -62,6 +78,17 @@ __all__ = [
     "RegionFraction",
     "KPRegion",
     "LWRegion",
+    "TorusGraph",
+    "WindingCycles",
+    "intersection_number",
+    "TorusCut",
+    "custom_cut",
+    "cylinder_cut",
+    "candidate_centers",
+    "kitaev_preskill_candidates",
+    "kitaev_preskill_partition",
+    "levin_wen_candidates",
+    "levin_wen_partition",
     "register_region",
     "initialize_predefined_regions",
     "get_predefined_region",

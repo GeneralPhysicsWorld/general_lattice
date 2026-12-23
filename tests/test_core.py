@@ -710,6 +710,82 @@ def test_levin_wen_annulus_topology_and_wrapper_parameters():
         LevinWenRegion(A=[], B=[1], C=[2])
 
 
+def test_torus_cuts_and_region_kinds():
+    """Rows, columns, diagonals and disks get the kind and the winding that a drawing of the torus shows."""
+    from general_lattice import TorusGraph, cylinder_cut, intersection_number
+
+    torus = TorusGraph(SquareLattice(lx=4, ly=4))
+    assert torus.classify([0, 1, 2, 3]) == ("cylinder", (1, 0))
+    assert torus.classify([0, 4, 8, 12]) == ("cylinder", (0, 1))
+    assert torus.classify([0, 1, 4, 5]) == ("contractible", None)
+    assert torus.classify([0, 1, 2, 3, 4, 8, 12]) == ("contractible", None)
+    assert not torus.is_contractible([0, 1, 2, 3, 4, 8, 12])
+    assert torus.classify([0, 1, 2, 3, 8, 9, 10, 11]) == ("other", None)
+
+    honeycomb   = TorusGraph(HoneycombLattice(lx=4, ly=4))
+    cuts        = {name: cylinder_cut(honeycomb, name, width=1, shift=1) for name in ("x", "y", "xy")}
+    assert [cut.winding for cut in cuts.values()] == [(0, 1), (1, 0), (1, -1)]
+    assert all(len(cut.A) == 8 and sorted(cut.A + cut.B) == list(range(32)) for cut in cuts.values())
+    assert all(intersection_number(cuts[a].winding, cuts[b].winding) == 1 for a, b in (("x", "y"), ("x", "xy"), ("y", "xy")))
+    # The sites of one diagonal of the square lattice share no bond.
+    with pytest.raises(ValueError, match="not a cylinder"):
+        cylinder_cut(torus, "xy", width=1)
+    with pytest.raises(ValueError, match="periodic along both axes"):
+        TorusGraph(SquareLattice(lx=4, ly=4, bc="sbc"))
+
+
+def test_clusters_make_a_region_wind_without_bonds():
+    """Two clusters that join the same two sites around the torus close a winding cycle in a region without any bond."""
+    from general_lattice import TorusGraph
+
+    square      = SquareLattice(lx=4, ly=4)
+    clusters    = [[(0, 0, 0), (2, 2, 0)], [(2, 2, 0), (0, 4, 0)]]
+    assert TorusGraph(square).is_contractible([0, 2])
+    assert TorusGraph(square, clusters[:1]).is_contractible([0, 2])
+    assert not TorusGraph(square, clusters).is_contractible([0, 2])
+
+
+def test_torus_partitions_are_checked_and_rebuilt_from_their_geometry():
+    """Every candidate has the boundary loops its entropy combination assumes, and its geometry builds it again."""
+    from general_lattice import (TorusGraph, kitaev_preskill_candidates, kitaev_preskill_partition,
+                                 levin_wen_candidates, levin_wen_partition)
+
+    torus = TorusGraph(HoneycombLattice(lx=5, ly=5))
+    # A connected region without winding has one boundary loop per connected part of its complement.
+    loops = lambda sites: sum(len(torus.components(torus.complement(part))) for part in torus.components(sites))
+    for candidates, partition, expected in (
+        (kitaev_preskill_candidates, kitaev_preskill_partition, dict(A=1, B=1, C=1, AB=1, AC=1, BC=1, ABC=1)),
+        (levin_wen_candidates, levin_wen_partition, dict(AB=1, BC=1, B=2, ABC=2)),
+    ):
+        pool = candidates(torus)
+        assert pool
+        for region in pool:
+            assert {label: loops(region[label]) for label in expected} == expected
+            again = partition(torus, **region.geometry)
+            assert (again.A, again.B, again.C) == (region.A, region.B, region.C)
+    with pytest.raises(ValueError, match="injectivity radius"):
+        kitaev_preskill_partition(torus, [0.0, 0.0], radius=torus.lattice.injectivity_radius)
+
+
+def test_sector_boundaries_do_not_depend_on_rounding():
+    """A center moved by a lattice vector gives the moved sectors, also for sites on a boundary and at the center."""
+    lattice     = HoneycombLattice(lx=5, ly=5)
+    center      = lattice.positions[0, :2]
+    base        = lattice.regions.region_kitaev_preskill(origin=center, radius=1.9, rotation=np.pi, use_pbc=True)
+    annulus     = lattice.regions.region_levin_wen(origin=center, inner_radius=0.5, outer_radius=1.9, use_pbc=True)
+    for x in range(5):
+        for y in range(5):
+            # Sites are ordered by basis, then x, then y.
+            cells   = np.arange(lattice.Ns) // 2
+            moved   = 2 * ((cells // 5 + y) % 5 * 5 + (cells % 5 + x) % 5) + np.arange(lattice.Ns) % 2
+            origin  = center + x * np.asarray(lattice.a1)[:2] + y * np.asarray(lattice.a2)[:2]
+            sectors = lattice.regions.region_kitaev_preskill(origin=origin, radius=1.9, rotation=np.pi, use_pbc=True)
+            arcs    = lattice.regions.region_levin_wen(origin=origin, inner_radius=0.5, outer_radius=1.9, use_pbc=True)
+            for label in "ABC":
+                assert sectors[label] == sorted(moved[base[label]])
+                assert arcs[label] == sorted(moved[annulus[label]])
+
+
 def test_legacy_translation_api_matches_flux_generator_and_rejects_open_axes():
     from general_lattice import translation_generator
 

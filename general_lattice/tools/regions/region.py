@@ -1,6 +1,6 @@
 '''
-This folder contains predefined regions for the use in the region_handler. Those are most common 
-regions for different lattices, depending on the system size and lattice type (e.g. square lattice, honeycomb lattice, etc.).
+Containers for the site sets of a region: the parts A, B, C and their unions, one class per kind of region,
+and the graph tools that generate and test them.
 
 ----------------------------------------------------------------
 Author          : Maksymilian Kliczkowski
@@ -17,6 +17,31 @@ import              numpy as np
 
 Adjacency           = Dict[int, Set[int]]
 RegionSubset        = FrozenSet[int]
+
+#: The parts of a region and their unions, in the order in which a region lists them.
+REGION_LABELS       = ("A", "B", "C", "AB", "AC", "BC", "ABC")
+
+#: Radians. A site this close below a sector boundary counts as lying on it, so rounding does not decide its sector. As a fraction of the
+#: largest displacement, it is also the distance below which a site counts as lying at the center.
+ANGLE_TOLERANCE     = 1e-9
+
+# --------------------------------------------------------------
+#! Angular sectors
+# --------------------------------------------------------------
+
+def angular_sectors(displacements: np.ndarray, first: float, widths: Iterable[float]) -> np.ndarray:
+    """angular_sectors(displacements, first, widths) -> index of the sector that holds each displacement.
+
+    Sector 0 starts at the angle first and the others follow counterclockwise.
+    widths are their angles in radians, with sum 2 pi. A sector holds the
+    boundary where it starts. Angles are those of the Cartesian XY plane. A site
+    at the center has no angle and counts as lying along +x.
+    """
+    x, y    = displacements[:, 0], displacements[:, 1]
+    lengths = np.hypot(x, y)
+    # The displacement of a site at the center is rounding noise with a random angle.
+    angles  = np.where(lengths > ANGLE_TOLERANCE * lengths.max(initial=0.0), np.arctan2(y, x), 0.0)
+    return np.searchsorted(np.cumsum(list(widths))[:-1], (angles - first + ANGLE_TOLERANCE) % (2 * np.pi), side="right")
 
 # --------------------------------------------------------------
 #! Different region types
@@ -35,7 +60,8 @@ class Region:
     ABC           : List[int]       = field(default_factory=list)   # List of site indices for region ABC (A union B union C)
     configuration : Optional[int]   = None                          # Configuration index for the region
     ns            : Optional[int]   = None                          # Total number of sites in the lattice (optional, can be inferred from the union of A, B, and C)
-    
+    geometry      : Optional[Dict[str, Any]] = None                 # Arguments that built the region (origin, radii, angles), if it keeps them
+
     def to_dict(self) -> Dict[str, List[int]]:
         """Convert the region to a dictionary format."""    
         return {
@@ -74,22 +100,22 @@ class Region:
     def __getitem__(self, key: str) -> List[int]:
         """Allow dictionary-style access to region components."""
         key = key.upper()
-        if key in ["A", "B", "C", "AB", "AC", "BC", "ABC"]:
+        if key in REGION_LABELS:
             return getattr(self, key)
         raise KeyError(f"Invalid region key: {key}")
-    
+
     def __iter__(self):
         """Allow iteration over the region's keys."""
-        return (field.name.upper() for field in self.__dataclass_fields__.values() if field.name not in ["configuration", "ns"])
-        
+        return iter(REGION_LABELS)
+
     def items(self):
         """Return an iterator over the region's items (key-value pairs)."""
-        return ((field.name.upper(), getattr(self, field.name)) for field in self.__dataclass_fields__.values() if field.name not in ["configuration", "ns"])
-        
+        return ((label, getattr(self, label)) for label in REGION_LABELS)
+
     def values(self):
-        """Return a list of the region's values (lists of coordinates)."""
-        return [getattr(self, field.name) for field in self.__dataclass_fields__.values() if field.name not in ["configuration", "ns"]]
-        
+        """Return a list of the region's values (lists of site indices)."""
+        return [getattr(self, label) for label in REGION_LABELS]
+
     def get(self, key: str, default: Any = None) -> Any:
         """Allow dictionary-style get access."""
         try:
@@ -99,7 +125,7 @@ class Region:
 
     def keys(self):
         """Return the keys of the region (A, B, C, AB, AC, BC, ABC)."""
-        return ["A", "B", "C", "AB", "AC", "BC", "ABC"]
+        return list(REGION_LABELS)
 
     # --------------------------------------------------------------
     #! Inner methods
@@ -136,11 +162,7 @@ class Region:
     def __repr__(self) -> str:
         """Detailed string representation of the region."""
         return f"Region(A={self.A}, B={self.B}, C={self.C}, AB={self.AB}, AC={self.AC}, BC={self.BC}, ABC={self.ABC})"
-    
-    def __del__(self):
-        """Clean up resources if necessary."""
-        pass
-    
+
     def __getattr__(self, name: str) -> Optional[List[int]]:
         """Allow access to region components as attributes."""
 
@@ -683,8 +705,10 @@ class LevinWenRegion(Region):
     def partition(displacements, inner_radius, outer_radius, *, rotation=0.0, cut_angle=np.pi / 3):
         """partition(displacements, inner_radius, outer_radius, ...) -> (A, B, C).
 
-        Use Cartesian XY angles. Opposite cuts have angular width cut_angle;
-        rotation is in radians. Only sites in the annulus are included.
+        Use Cartesian XY angles. A is centered at rotation + pi/2 and C lies
+        opposite. Both have angular width cut_angle. Angles are in radians.
+        Only sites in the annulus are included. A part holds the boundary where
+        it starts, counterclockwise (angular_sectors).
         """
         dr = np.asarray(displacements, dtype=float)
         if dr.ndim != 2 or dr.shape[1] < 2 or not np.isfinite(dr).all():
@@ -695,11 +719,8 @@ class LevinWenRegion(Region):
             raise ValueError("Require finite rotation and 0 < cut_angle < pi.")
         radius = np.linalg.norm(dr, axis=1)
         annulus = (radius >= inner_radius) & (radius < outer_radius)
-        angles = np.arctan2(dr[:, 1], dr[:, 0]) - rotation
-        top = np.abs((angles - np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) < cut_angle / 2
-        bottom = np.abs((angles + np.pi / 2 + np.pi) % (2 * np.pi) - np.pi) < cut_angle / 2
-        return tuple(np.flatnonzero(mask).tolist() for mask in (
-            annulus & top, annulus & ~(top | bottom), annulus & bottom))
+        sector = angular_sectors(dr, rotation + (np.pi - cut_angle) / 2, (cut_angle, np.pi - cut_angle) * 2)
+        return tuple(np.flatnonzero(annulus & part).tolist() for part in (sector == 0, sector % 2 == 1, sector == 2))
 
     @property
     def annulus(self) -> List[int]:

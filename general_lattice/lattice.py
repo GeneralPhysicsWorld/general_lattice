@@ -1503,31 +1503,11 @@ class Lattice(ABC):
             raise IndexError("Region site outside the lattice.")
         if not selected or not any(self.periodic_flags()):
             return False
-        adjacency = {site: [] for site in selected}
-        for bond in self.iter_bonds():
-            if bond.source not in selected or bond.target not in selected:
-                continue
-            if bond.winding is None:
-                raise NotImplementedError("Spanning cycles require explicit bond winding.")
-            adjacency[bond.source].append((bond.target, bond.winding))
-            adjacency[bond.target].append((bond.source, tuple(-w for w in bond.winding)))
-        potentials = {}
-        for start in selected:
-            if start in potentials:
-                continue
-            potentials[start] = (0, 0, 0)
-            stack = [start]
-            while stack:
-                site = stack.pop()
-                for neighbor, winding in adjacency[site]:
-                    potential = tuple(a + b for a, b in zip(potentials[site], winding))
-                    if neighbor in potentials:
-                        if potentials[neighbor] != potential:
-                            return True
-                    else:
-                        potentials[neighbor] = potential
-                        stack.append(neighbor)
-        return False
+        from .tools.regions.torus import winding_adjacency, winding_cycles
+        edges = [(bond.source, bond.target, bond.winding) for bond in self.iter_bonds() if bond.source in selected and bond.target in selected]
+        if any(winding is None for _, _, winding in edges):
+            raise NotImplementedError("Spanning cycles require explicit bond winding.")
+        return winding_cycles(winding_adjacency(self.Ns, edges), selected).rank > 0
 
     def bond_phase(self, i: int, j: int, *, order=1) -> complex:
         """bond_phase(i, j, *, order=1) -> boundary phase of a unique connection.

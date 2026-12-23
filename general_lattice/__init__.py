@@ -135,6 +135,17 @@ __all__ = [
     "LWRegion",
     "get_predefined_region",
     "list_predefined_regions",
+    # Regions of a torus
+    "TorusGraph",
+    "TorusCut",
+    "cylinder_cut",
+    "custom_cut",
+    "intersection_number",
+    "candidate_centers",
+    "kitaev_preskill_partition",
+    "kitaev_preskill_candidates",
+    "levin_wen_partition",
+    "levin_wen_candidates",
     # Testing utilities
     "run_lattice_tests",
     "to_netket_graph",
@@ -227,6 +238,16 @@ _LAZY_REGION_EXPORTS = {
     "LWRegion"              : (".tools.regions", "LWRegion"),
     "get_predefined_region" : (".tools.regions", "get_predefined_region"),
     "list_predefined_regions": (".tools.regions", "list_predefined_regions"),
+    "TorusGraph"            : (".tools.regions", "TorusGraph"),
+    "TorusCut"              : (".tools.regions", "TorusCut"),
+    "cylinder_cut"          : (".tools.regions", "cylinder_cut"),
+    "custom_cut"            : (".tools.regions", "custom_cut"),
+    "intersection_number"   : (".tools.regions", "intersection_number"),
+    "candidate_centers"     : (".tools.regions", "candidate_centers"),
+    "kitaev_preskill_partition"     : (".tools.regions", "kitaev_preskill_partition"),
+    "kitaev_preskill_candidates"    : (".tools.regions", "kitaev_preskill_candidates"),
+    "levin_wen_partition"           : (".tools.regions", "levin_wen_partition"),
+    "levin_wen_candidates"          : (".tools.regions", "levin_wen_candidates"),
 }
 
 # `import *` loads every name of __all__, so without Matplotlib the plotting names stay out of it. By name they still say what to install.

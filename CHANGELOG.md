@@ -2,6 +2,18 @@
 
 The newest version comes first. A version is a git tag, and [INSTALLATION.md](INSTALLATION.md) shows how to install one.
 
+## Unreleased
+
+### Added
+
+- `TorusGraph` tells the kind and the winding of a region on a torus. `cylinder_cut` and `custom_cut` build cuts.
+- `kitaev_preskill_partition` and `levin_wen_partition` build partitions of a torus and check their topology. `kitaev_preskill_candidates` and `levin_wen_candidates` list all valid ones of a scan. [docs/regions.md](docs/regions.md) has the definitions.
+- A region keeps the arguments that built it in `geometry`, if its builder sets them.
+
+### Changed
+
+- Kitaev-Preskill and Levin-Wen selections put a site on a sector boundary into the sector that starts there, counterclockwise. Rounding decided it before for Kitaev-Preskill, so two centers that differ by a lattice vector could give different partitions. Levin-Wen gave such a site to `B`. A site at the origin counts as lying along +x. Only partitions with a site on a boundary or at the origin change.
+
 ## 0.1.2 - 2026-12-17
 
 ### Fixed

@@ -140,6 +140,7 @@ energies    = np.linalg.eigvalsh(hopping_matrix(network, strength=-1.0))
 | Basis transformations | `rotate_operator`, `rotate_states`, `fermion_basis_rotation`, `symmetry_sector` |
 | Symmetry | `translation_permutation`, `translation_generator` |
 | Subsystem regions | `lattice.regions.region_disk` and the other `region_*` selectors |
+| Regions of a torus | `TorusGraph`, `cylinder_cut`, `custom_cut`, `kitaev_preskill_candidates`, `levin_wen_candidates` |
 | Plotting | `lattice.plot`, `LatticePlotter`, `plot_bonds`, `plot_regions` |
 | Solver adapters | `to_netket_graph`, `quspin_couplings`, `quspin_hopping`, `quspin_basis` |
 | Export | `export_bonds` for JSON, `save_bonds` for HDF5 |

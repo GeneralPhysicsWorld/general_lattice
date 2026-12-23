@@ -5,15 +5,18 @@ This module provides the :class:`LatticeRegionHandler` class, which
 encapsulates methods for defining and extracting spatial regions on a
 lattice.  It supports various region types including:
 
-- **Half-system cuts** — bipartitions along x / y / z axes.
-- **Disk / circular regions** — sites within a Euclidean radius (PBC-aware).
-- **Graph-distance balls** — BFS expansion up to depth *d*.
-- **Sublattice selections** — all sites of a given sublattice label.
-- **Plaquette-based regions** — union of plaquette site sets.
-- **Kitaev-Preskill (KP) sectors** — pie-slice angular sectors meeting at a
+- **Half-system cuts**: bipartitions along x / y / z axes.
+- **Disk / circular regions**: sites within a Euclidean radius (PBC-aware).
+- **Graph-distance balls**: BFS expansion up to depth *d*.
+- **Sublattice selections**: all sites of a given sublattice label.
+- **Plaquette-based regions**: union of plaquette site sets.
+- **Kitaev-Preskill (KP) sectors**: pie-slice angular sectors meeting at a
   point, used for extracting the topological entanglement entropy (TEE).
-- **Levin-Wen (LW) annular regions** — concentric annuli, another standard
-  partition for the TEE.
+- **Levin-Wen (LW) annular regions**: an annulus cut into four sectors,
+  another standard partition for the TEE.
+
+The handler selects sites. The topology of a region on a torus, and KP and LW
+partitions that are checked for it, are in ``general_lattice.tools.regions``.
 
 Kitaev-Preskill Background
 --------------------------
@@ -23,7 +26,7 @@ The Kitaev-Preskill construction [PRB 71, 045110 (2006)] extracts the TEE
     S_topo = S_A + S_B + S_C - S_AB - S_BC - S_AC + S_ABC
 
 where A, B, C are three sectors meeting at a single point, each subtending
-an angle of 2π/3.  The key requirement is that each pair of sectors shares
+an angle of 2 pi/3.  The key requirement is that each pair of sectors shares
 only a boundary (no interior overlap) and that the union AuBuC forms a disk.
 
 - ``n_sectors`` controls how many sectors the disk is divided into (default 3).
@@ -32,14 +35,16 @@ only a boundary (no interior overlap) and that the union AuBuC forms a disk.
 
 Levin-Wen Background
 ---------------------
-The Levin-Wen construction [PRL 96, 110405 (2006)] uses concentric annuli::
+The Levin-Wen construction [PRL 96, 110405 (2006)] uses one annulus, cut into
+four sectors::
 
-    S_topo = S_A + S_B + S_C - S_AB - S_BC - S_AC + S_ABC
+    S_topo = S_ABC - S_AB - S_BC + S_B
 
-where A is an inner disk, B a surrounding annulus, and C the region outside
-the outer radius (up to the system boundary).
+where A and C are opposite sectors and B is the two arcs between them.  For a
+topological phase this gives ``-2 gamma``.
 
 - ``inner_radius`` / ``outer_radius`` control the annulus geometry.
+- ``cut_angle`` is the angular width of A and of C.
 - Origin may be a site index or an arbitrary coordinate vector.
 
 -------------------------------------------------------------------------------
@@ -459,7 +464,7 @@ class LatticeRegionHandler:
             Rotation of sector boundaries (radians) for KP (default 0).
         use_pbc : bool
             Whether to use PBC-wrapped distances for KP/LW.  **Default
-            False** — regions must not wrap around the torus boundary.
+            False**: regions must not wrap around the torus boundary.
         region : str
             Which single region key to return for KP/LW  (e.g. ``'A'``,
             ``'AB'``).  If given, a *flat list* is returned instead of a dict.
@@ -572,7 +577,7 @@ class LatticeRegionHandler:
             Rotation of sector boundaries (radians) for KP (default 0).
         use_pbc : bool
             Whether to use PBC-wrapped distances for KP/LW.  **Default
-            False** — regions must not wrap around the torus boundary.
+            False**: regions must not wrap around the torus boundary.
         region : str
             Which single region key to return for KP/LW  (e.g. ``'A'``,
             ``'AB'``).  If given, a *flat list* is returned instead of a dict.
@@ -1365,19 +1370,18 @@ class LatticeRegionHandler:
         The disk of the given *radius* is split into *n_sectors* equal
         pie-slices.  By default (``n_sectors=3, rotation=0``)::
 
-            A : angles in [-π, -π/3)
-            B : angles in [-π/3, +π/3)
-            C : angles in [+π/3, +π]
+            A : angles in [-pi, -pi/3)
+            B : angles in [-pi/3, +pi/3)
+            C : angles in [+pi/3, +pi)
 
         The *rotation* parameter (radians) rotates **all** sector boundaries
         counter-clockwise.
 
         .. warning::
 
-            ``use_pbc`` defaults to **False**.  For the TEE construction the
-            regions must **not** wrap around the boundary — otherwise a
-            single angular sector may pick up sites from the opposite side of
-            the torus and the linear combination becomes ill-defined.
+            This method selects sites and does not check the topology. With
+            ``use_pbc=True`` a large disk can wrap around the torus. Use
+            ``kitaev_preskill_partition`` for a checked partition of a torus.
 
         Parameters
         ----------
@@ -1391,15 +1395,15 @@ class LatticeRegionHandler:
             Global rotation of sector boundaries in radians (default 0).
         use_pbc : bool
             If *True*, use minimum-image (PBC-wrapped) displacements when
-            computing distances and angles.  **Default False** — raw
+            computing distances and angles.  **Default False**: raw
             Euclidean distances are used so the regions cannot wrap around
             the boundary.
 
         Returns
         -------
         dict[str, list[int]]
-            Keys: single-sector labels ``'A'``, ``'B'``, …  and all pairwise
-            / triple unions (``'AB'``, ``'BC'``, ``'ABC'``, …).
+            Keys: single-sector labels ``'A'``, ``'B'``, ...  and all pairwise
+            / triple unions (``'AB'``, ``'BC'``, ``'ABC'``, ...).
 
         Notes
         -----
@@ -1408,7 +1412,7 @@ class LatticeRegionHandler:
             S_topo = S_A + S_B + S_C - S_AB - S_BC - S_AC + S_ABC
 
         The sectors must *tile* a disk without overlapping interiors so that
-        the linear combination isolates the topological contribution ``-γ``.
+        the linear combination isolates the topological contribution ``-gamma``.
         The ``rotation`` parameter lets you sweep the partition to check
         independence.
         """
@@ -1424,27 +1428,15 @@ class LatticeRegionHandler:
         disps, dists = self._displacements(r0, use_pbc=use_pbc)
         mask_r       = dists <= radius
 
-        # Azimuthal angles shifted by rotation
-        angles = np.arctan2(disps[:, 1], disps[:, 0]) - rotation
-        # Wrap to [-π, π)
-        angles = (angles + np.pi) % (2 * np.pi) - np.pi
-
-        # Sector boundaries
-        sector_width = 2 * np.pi / n_sectors
+        from .regions.region import angular_sectors
         labels       = [chr(ord('A') + k) for k in range(n_sectors)]
+        index        = angular_sectors(disps, rotation - np.pi, [2 * np.pi / n_sectors] * n_sectors)
 
         sectors: Dict[str, List[int]] = {}
         for k, lbl in enumerate(labels):
-            lo = -np.pi + k * sector_width
-            hi = lo + sector_width
-            if k < n_sectors - 1:
-                mask = (angles >= lo) & (angles < hi) & mask_r
-            else:
-                # Last sector includes the upper boundary
-                mask = (angles >= lo) & (angles <= hi) & mask_r
-            sectors[lbl] = sorted(np.where(mask)[0].tolist())
+            sectors[lbl] = np.flatnonzero(mask_r & (index == k)).tolist()
 
-        # Build all non-empty unions (pairs, triples, …)
+        # Build all unions (pairs, triples, ...)
         for size in range(2, n_sectors + 1):
             for combo in combinations(labels, size):
                 key   = "".join(combo)
@@ -1464,7 +1456,9 @@ class LatticeRegionHandler:
         ABC is a closed annulus; AB and BC are annuli with one cut; B contains
         two separated arcs. Use S_ABC - S_AB - S_BC + S_B. Cartesian XY angles
         define the cuts. Defaults use unwrapped coordinates. A finite geometry
-        does not establish the asymptotic topological entropy of a state.
+        does not establish the asymptotic topological entropy of a state. This
+        method does not check the topology. Use levin_wen_partition for a
+        checked partition of a torus.
         """
         from .regions.region import LevinWenRegion
         if self.lattice.dim < 2:
